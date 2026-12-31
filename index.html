@@ -395,7 +395,7 @@
 <body class="min-h-screen flex flex-col overflow-x-hidden">
 
   <!-- =====================================================================
-       APP HEADER BAR (Reccall Brand, Live Status & Timer)
+       APP HEADER BAR (Reccall Brand, Live Status, Save Folder & Theme)
        ===================================================================== -->
   <header class="w-full px-4 sm:px-6 py-3 border-b" style="background-color: var(--bg-surface); border-color: var(--border-subtle);">
     <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
@@ -411,6 +411,36 @@
             <span>•</span>
             <span id="timerDisplay">00:00:00</span>
           </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Save Folder / Drive Picker -->
+        <button id="btnSelectFolder" class="btn-secondary px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer" title="Choose a drive or folder for live capture & final saves">
+          <svg class="w-3.5 h-3.5" style="color: var(--accent);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"></path>
+          </svg>
+          <span id="saveFolderLabel">Save To: Downloads</span>
+        </button>
+
+        <!-- Theme Dropdown Selector -->
+        <div class="flex items-center gap-2">
+          <label for="themeSelect" class="text-[11px] font-medium hidden sm:inline" style="color: var(--text-muted);">Theme:</label>
+          <select id="themeSelect" class="input-field px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer">
+            <optgroup label="Custom Themes">
+              <option value="white-gold-neon">White / Gold / Neon Yellow</option>
+              <option value="black-white-yellow">Black / White / Yellow</option>
+              <option value="blue-white-yellow">Blue / White / Yellow</option>
+              <option value="neon-red-maroon">Neon Red / Maroon / Dark Red</option>
+              <option value="neon-green-gold">Neon Green / Gold / Dark Green</option>
+            </optgroup>
+            <optgroup label="Classic Themes">
+              <option value="doom">Latverian Doom</option>
+              <option value="emperor">God Emperor</option>
+              <option value="thor">Stormbreaker</option>
+              <option value="scarlet">Scarlet Hex</option>
+            </optgroup>
+          </select>
         </div>
       </div>
     </div>
@@ -439,48 +469,6 @@
       </div>
     </div>
   </div>
-
-  <!-- =====================================================================
-       TOP HEADER (Branding, Status, Theme Dropdown)
-       ===================================================================== -->
-  <header class="w-full border-b px-4 sm:px-6 py-2.5" style="border-color: var(--border-subtle); background: var(--bg-surface);">
-    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs shadow-sm" style="background: var(--accent); color: #0b0f0d;">
-          AM
-        </div>
-        <div class="leading-tight">
-          <h1 class="text-sm font-bold tracking-tight">Aegis Meet</h1>
-          <div class="flex items-center gap-2 text-[11px]" style="color: var(--text-muted);">
-            <span id="statusDot" class="w-1.5 h-1.5 rounded-full" style="background: var(--text-muted);"></span>
-            <span id="statusLabel">Standby</span>
-            <span>•</span>
-            <span id="timerDisplay" class="font-mono-code">00:00:00</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Theme Dropdown Selector -->
-      <div class="flex items-center gap-2">
-        <label for="themeSelect" class="text-[11px] font-medium hidden sm:inline" style="color: var(--text-muted);">Theme:</label>
-        <select id="themeSelect" class="input-field px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer">
-          <optgroup label="Custom Themes">
-            <option value="white-gold-neon">White / Gold / Neon Yellow</option>
-            <option value="black-white-yellow">Black / White / Yellow</option>
-            <option value="blue-white-yellow">Blue / White / Yellow</option>
-            <option value="neon-red-maroon">Neon Red / Maroon / Dark Red</option>
-            <option value="neon-green-gold">Neon Green / Gold / Dark Green</option>
-          </optgroup>
-          <optgroup label="Classic Themes">
-            <option value="doom">Latverian Doom</option>
-            <option value="emperor">God Emperor</option>
-            <option value="thor">Stormbreaker</option>
-            <option value="scarlet">Scarlet Hex</option>
-          </optgroup>
-        </select>
-      </div>
-    </div>
-  </header>
 
   <!-- =====================================================================
        MAIN WORKSPACE (Responsive Split Layout)
@@ -849,49 +837,59 @@
       THEME_KEY: 'reccall_theme_v1',
 
       /**
-       * Detects whether running inside Tauri, Electron, or a standard browser.
+       * Detects whether the app is running in a browser, Tauri, or Electron wrapper.
        */
       getRuntime() {
-        if (window.__TAURI__) return { id: 'tauri', label: 'Mode: Desktop (Tauri)' };
-        if (window.electronAPI) return { id: 'electron', label: 'Mode: Desktop (Electron)' };
-        return { id: 'browser', label: 'Mode: Browser (WebM)' };
-      },
-
-      /**
-       * Persists session state (notes, title, scratchpad).
-       * In Tauri/Electron, this can call an IPC command to write a JSON file.
-       */
-      saveState(state) {
-        try {
-          if (window.electronAPI && typeof window.electronAPI.saveNotes === 'function') {
-            window.electronAPI.saveNotes(state);
-            return;
-          }
-          localStorage.setItem(this.STORAGE_KEY, JSON.stringify(state));
-        } catch (err) {
-          console.error('Failed to save state:', err);
+        if (typeof window.__TAURI__ !== 'undefined') {
+          return { mode: 'tauri', label: 'Mode: Desktop (Tauri)' };
         }
+        if (typeof window.electronAPI !== 'undefined') {
+          return { mode: 'electron', label: 'Mode: Desktop (Electron)' };
+        }
+        return { mode: 'browser', label: 'Mode: Browser (MP4/WebM)' };
       },
 
       /**
-       * Loads persisted session state.
+       * Loads saved session state from localStorage.
        */
       loadState() {
         try {
           const raw = localStorage.getItem(this.STORAGE_KEY);
-          if (!raw) return null;
-          return JSON.parse(raw);
+          return raw ? JSON.parse(raw) : null;
         } catch (err) {
-          console.error('Failed to load state:', err);
+          console.warn('Could not load saved session:', err);
           return null;
         }
       },
 
       /**
-       * Saves recorded video blob to disk.
-       * In Tauri/Electron, this can pipe to FFmpeg to export native .mp4.
+       * Persists session state to localStorage.
        */
-      saveVideoBlob(blob, filename) {
+      saveState(data) {
+        try {
+          localStorage.setItem(this.STORAGE_KEY, JSON.stringify(data));
+        } catch (err) {
+          console.warn('Could not save session:', err);
+        }
+      },
+
+      /**
+       * Saves recorded video/audio blob to the chosen drive/folder (if selected),
+       * or falls back to the browser's default Downloads folder.
+       */
+      async saveVideoBlob(blob, filename) {
+        if (saveDirHandle) {
+          try {
+            const fileHandle = await saveDirHandle.getFileHandle(filename, { create: true });
+            const writable = await fileHandle.createWritable();
+            await writable.write(blob);
+            await writable.close();
+            showToast(`Saved ${filename} to "${saveDirHandle.name}"`, 'success');
+            return true;
+          } catch (err) {
+            console.warn('Direct folder write failed, falling back to download:', err);
+          }
+        }
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.style.display = 'none';
@@ -903,6 +901,7 @@
           document.body.removeChild(a);
           URL.revokeObjectURL(url);
         }, 1500);
+        return false;
       },
 
       /**
@@ -958,6 +957,9 @@
     let recordedChunks = [];
     let recordedAudioChunks = [];
     let timerInterval = null;
+    let saveDirHandle = null;
+    let liveWritableStream = null;
+    let liveAudioWritableStream = null;
 
     // DOM Element Shortcuts
     const el = {
@@ -965,6 +967,8 @@
       envWarningText: document.getElementById('envWarningText'),
       btnDownloadSelf: document.getElementById('btnDownloadSelf'),
       btnDismissWarning: document.getElementById('btnDismissWarning'),
+      btnSelectFolder: document.getElementById('btnSelectFolder'),
+      saveFolderLabel: document.getElementById('saveFolderLabel'),
       themeSelect: document.getElementById('themeSelect'),
       runtimeModeBadge: document.getElementById('runtimeModeBadge'),
       statusDot: document.getElementById('statusDot'),
@@ -1219,10 +1223,27 @@
           state.mimeType = selectSupportedMimeType();
           el.mimeBadge.textContent = state.mimeType.split(';')[0];
 
+          // If user picked a drive/folder, stream live capture chunks directly to disk
+          liveWritableStream = null;
+          if (saveDirHandle) {
+            try {
+              const liveExt = getVideoExtension();
+              const liveFilename = `${sanitizeFilename(state.title)}-${getDateSlug()}.${liveExt}`;
+              const fh = await saveDirHandle.getFileHandle(liveFilename, { create: true });
+              liveWritableStream = await fh.createWritable();
+            } catch (dirErr) {
+              console.warn('Could not open live capture file in selected folder:', dirErr);
+              liveWritableStream = null;
+            }
+          }
+
           mediaRecorder = new MediaRecorder(mixedStream, { mimeType: state.mimeType });
           mediaRecorder.ondataavailable = (event) => {
             if (event.data && event.data.size > 0) {
               recordedChunks.push(event.data);
+              if (liveWritableStream) {
+                liveWritableStream.write(event.data).catch(e => console.warn('Live write error:', e));
+              }
               const totalSize = recordedChunks.reduce((acc, c) => acc + c.size, 0);
               el.fileSizeText.textContent = formatBytes(totalSize);
             }
@@ -1253,10 +1274,25 @@
         // 6. Initialize parallel audio-only recorder
         if (mixedAudioStream) {
           state.audioMimeType = selectSupportedAudioMimeType();
+          liveAudioWritableStream = null;
+          if (audioOnly && saveDirHandle) {
+            try {
+              const liveAudioName = `${sanitizeFilename(state.title)}-${getDateSlug()}-audio.webm`;
+              const afh = await saveDirHandle.getFileHandle(liveAudioName, { create: true });
+              liveAudioWritableStream = await afh.createWritable();
+            } catch (dirErr) {
+              console.warn('Could not open live audio file in selected folder:', dirErr);
+              liveAudioWritableStream = null;
+            }
+          }
+
           audioRecorder = new MediaRecorder(mixedAudioStream, { mimeType: state.audioMimeType });
           audioRecorder.ondataavailable = (event) => {
             if (event.data && event.data.size > 0) {
               recordedAudioChunks.push(event.data);
+              if (liveAudioWritableStream) {
+                liveAudioWritableStream.write(event.data).catch(e => console.warn('Live audio write error:', e));
+              }
               if (audioOnly) {
                 const totalSize = recordedAudioChunks.reduce((acc, c) => acc + c.size, 0);
                 el.fileSizeText.textContent = formatBytes(totalSize);
@@ -1323,7 +1359,16 @@
 
     function handleRecordingStopped() {
       // Allow a brief tick for parallel audio chunks to finalize
-      setTimeout(() => {
+      setTimeout(async () => {
+        if (liveWritableStream) {
+          try { await liveWritableStream.close(); } catch (e) { console.warn(e); }
+          liveWritableStream = null;
+        }
+        if (liveAudioWritableStream) {
+          try { await liveAudioWritableStream.close(); } catch (e) { console.warn(e); }
+          liveAudioWritableStream = null;
+        }
+
         if (recordedAudioChunks.length > 0) {
           state.recordedAudioBlob = new Blob(recordedAudioChunks, { type: state.audioMimeType || 'audio/webm' });
           state.hasAudioPlayback = true;
@@ -1357,7 +1402,10 @@
 
         updateRecordingUI();
         if (state.hasPlayback || state.hasAudioPlayback) {
-          showToast('Recording saved in memory. Ready for video/audio export!', 'success');
+          const destMsg = saveDirHandle
+            ? `Saved live capture to "${saveDirHandle.name}" & ready for playback/export!`
+            : 'Recording saved in memory. Ready for video/audio export!';
+          showToast(destMsg, 'success');
         }
       }, 150);
     }
@@ -1973,6 +2021,24 @@
     /* =======================================================================
        8. EVENT LISTENERS & INITIALIZATION
        ======================================================================= */
+    if (el.btnSelectFolder) {
+      el.btnSelectFolder.addEventListener('click', async () => {
+        if (!window.showDirectoryPicker) {
+          showToast('Your browser does not support folder selection. Use Chrome or Edge over HTTPS.', 'info');
+          return;
+        }
+        try {
+          saveDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+          el.saveFolderLabel.textContent = `Save To: ${saveDirHandle.name}`;
+          showToast(`Live capture & final saves will go to "${saveDirHandle.name}"`, 'success');
+        } catch (err) {
+          if (err && err.name !== 'AbortError') {
+            showToast('Could not access selected folder.', 'error');
+          }
+        }
+      });
+    }
+
     el.btnStart.addEventListener('click', () => startRecording(false));
     el.btnStartAudioOnly.addEventListener('click', () => startRecording(true));
     el.btnPause.addEventListener('click', togglePauseRecording);
