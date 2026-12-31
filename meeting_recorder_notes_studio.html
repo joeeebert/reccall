@@ -1,0 +1,2084 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="doom">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aegis Meet — Meeting Recorder & Timestamped Notes</title>
+  <!-- Tailwind CSS for responsive utility layout -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter font for crisp UI legibility -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Client-side MP3 encoder (graceful fallback to WAV/WebM if offline) -->
+  <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" defer></script>
+
+  <style>
+    /* =====================================================================
+       THEME VARIABLES (Marvel-Inspired Palettes)
+       Default: Latverian Doom
+       ===================================================================== */
+    :root,
+    [data-theme="doom"] {
+      --bg-primary: #0b0f0d;
+      --bg-surface: #121916;
+      --bg-elevated: #1a2420;
+      --bg-input: #0e1411;
+      --border-subtle: #26352e;
+      --border-accent: #10b981;
+      --text-primary: #edf2ef;
+      --text-secondary: #9cb0a5;
+      --text-muted: #657a6f;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --accent-glow: rgba(16, 185, 129, 0.25);
+      --accent-secondary: #d4af37;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --warning: #f59e0b;
+      --badge-bg: rgba(16, 185, 129, 0.14);
+      --badge-text: #34d399;
+      --scrollbar-thumb: #2b3d35;
+    }
+
+    [data-theme="emperor"] {
+      --bg-primary: #f7f5f0;
+      --bg-surface: #ffffff;
+      --bg-elevated: #f0ece2;
+      --bg-input: #faf8f4;
+      --border-subtle: #e2dac6;
+      --border-accent: #b8912a;
+      --text-primary: #1c1914;
+      --text-secondary: #5c5340;
+      --text-muted: #8a7e64;
+      --accent: #b8912a;
+      --accent-hover: #9a771e;
+      --accent-glow: rgba(184, 145, 42, 0.22);
+      --accent-secondary: #d4af37;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --warning: #d97706;
+      --badge-bg: rgba(184, 145, 42, 0.14);
+      --badge-text: #8c6b17;
+      --scrollbar-thumb: #d5cbb4;
+    }
+
+    [data-theme="thor"] {
+      --bg-primary: #0b1120;
+      --bg-surface: #111827;
+      --bg-elevated: #1b263b;
+      --bg-input: #0e1526;
+      --border-subtle: #24334d;
+      --border-accent: #38bdf8;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --accent-glow: rgba(56, 189, 248, 0.28);
+      --accent-secondary: #7dd3fc;
+      --danger: #f43f5e;
+      --danger-hover: #e11d48;
+      --warning: #fbbf24;
+      --badge-bg: rgba(56, 189, 248, 0.14);
+      --badge-text: #7dd3fc;
+      --scrollbar-thumb: #2c3e5e;
+    }
+
+    [data-theme="scarlet"] {
+      --bg-primary: #110b0d;
+      --bg-surface: #1a1114;
+      --bg-elevated: #26181c;
+      --bg-input: #140d0f;
+      --border-subtle: #3a2329;
+      --border-accent: #e11d48;
+      --text-primary: #f8eff1;
+      --text-secondary: #c4a3ab;
+      --text-muted: #8a6870;
+      --accent: #e11d48;
+      --accent-hover: #be123c;
+      --accent-glow: rgba(225, 29, 72, 0.28);
+      --accent-secondary: #fb7185;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --warning: #f59e0b;
+      --badge-bg: rgba(225, 29, 72, 0.16);
+      --badge-text: #fda4af;
+      --scrollbar-thumb: #472830;
+    }
+
+    /* =====================================================================
+       BASE STYLES & UTILITIES
+       ===================================================================== */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .surface-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+    }
+
+    .surface-elevated {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .input-field {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .btn-accent {
+      background-color: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 2px 10px var(--accent-glow);
+      transition: background-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    [data-theme="thor"] .btn-accent {
+      color: #0b1120;
+    }
+
+    .btn-accent:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-accent:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-accent:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-danger {
+      background-color: var(--danger);
+      color: #ffffff;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background-color: var(--danger-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .timestamp-badge {
+      background-color: var(--badge-bg);
+      color: var(--badge-text);
+      border: 1px solid transparent;
+      transition: border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .timestamp-badge:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    /* Pulsing live recording dot */
+    @keyframes pulse-live {
+      0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+      }
+      50% {
+        opacity: 0.7;
+        transform: scale(1.08);
+        box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+      }
+    }
+
+    .recording-dot {
+      animation: pulse-live 1.4s infinite ease-in-out;
+    }
+
+    /* Subtle custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--scrollbar-thumb);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--accent);
+    }
+
+    /* Toast notification animation */
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateY(12px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter {
+      animation: toast-in 0.2s ease-out forwards;
+    }
+
+    /* Tag active styling */
+    .tag-chip.active {
+      background-color: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    [data-theme="thor"] .tag-chip.active {
+      color: #0b1120;
+    }
+
+    /* Tab indicator */
+    .tab-btn {
+      color: var(--text-secondary);
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- =====================================================================
+       SANDBOX / INSECURE ORIGIN WARNING BANNER (Hidden when OK)
+       ===================================================================== -->
+  <div id="envWarningBanner" class="hidden w-full border-b px-4 sm:px-6 py-2.5 text-xs" style="background-color: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.35); color: #fcd34d;">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <svg class="w-4 h-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"></path>
+        </svg>
+        <span id="envWarningText">Browsers block screen capture inside embedded preview panels. Open this file directly in Chrome/Edge or host on Netlify (HTTPS) for full video recording, or use <strong>Audio-Only Mode</strong> below.</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnDownloadSelf" class="px-2.5 py-1 rounded-lg font-semibold cursor-pointer transition-colors" style="background: rgba(245, 158, 11, 0.22); color: #fef3c7; border: 1px solid rgba(245, 158, 11, 0.4);">
+          Download Standalone HTML
+        </button>
+        <button id="btnDismissWarning" class="p-1 rounded hover:bg-white/10 cursor-pointer text-amber-300" title="Dismiss warning">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M18 6L6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MAIN WORKSPACE (Responsive Split Layout)
+       ===================================================================== -->
+  <main class="flex-1 w-full max-w-[1600px] mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+
+    <!-- LEFT COLUMN: Video Viewport & Recording Controls (7 cols on lg) -->
+    <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-4 min-w-0">
+
+      <!-- Video Viewport Card -->
+      <div class="surface-card overflow-hidden flex flex-col">
+        <!-- Viewport Top Bar -->
+        <div class="px-4 py-2.5 flex items-center justify-between border-b text-xs" style="border-color: var(--border-subtle); background: var(--bg-elevated);">
+          <div class="flex items-center gap-2 font-medium">
+            <span id="viewportModeIcon" class="w-2 h-2 rounded-full" style="background: var(--text-muted);"></span>
+            <span id="viewportModeText">Standby — No Active Stream</span>
+          </div>
+          <span id="mimeBadge" class="font-mono-code text-[11px] px-2 py-0.5 rounded" style="background: var(--bg-input); color: var(--text-secondary);">video/webm</span>
+        </div>
+
+        <!-- Video Stage -->
+        <div class="relative w-full aspect-video bg-black flex items-center justify-center overflow-hidden">
+          <!-- Live preview / playback video element -->
+          <video id="videoViewport" class="w-full h-full object-contain hidden" playsinline></video>
+
+          <!-- Empty State Placeholder -->
+          <div id="videoPlaceholder" class="text-center px-6 py-10 max-w-md flex flex-col items-center gap-3">
+            <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-1" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">
+              <svg class="w-8 h-8" style="color: var(--accent);" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                <rect x="2" y="4" width="20" height="14" rx="2"></rect>
+                <path d="M8 20h8M12 18v2"></path>
+                <circle cx="12" cy="11" r="2.5"></circle>
+              </svg>
+            </div>
+            <h2 class="text-white text-base sm:text-lg font-semibold">Ready to Capture Your Meeting</h2>
+            <p class="text-zinc-400 text-xs sm:text-sm leading-relaxed">
+              Click <span class="text-white font-medium">Start Recording</span> below to share your screen, Zoom/Teams window, or browser tab. Your video and audio stay 100% local in memory.
+            </p>
+            <div class="mt-1 px-3 py-2 rounded-lg text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/25 flex items-center gap-2 text-left">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"></path>
+              </svg>
+              <span>Tip: Check <strong>"Also share system/tab audio"</strong> in the browser popup to capture meeting voices.</span>
+            </div>
+          </div>
+
+          <!-- Audio Mute Indicator while live -->
+          <div id="liveOverlayBadge" class="hidden absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/70 text-white backdrop-blur-sm border border-white/15 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-red-500 recording-dot"></span>
+            <span>LIVE PREVIEW (Muted locally)</span>
+          </div>
+        </div>
+
+        <!-- Primary Controls Toolbar -->
+        <div class="p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 border-t" style="border-color: var(--border-subtle);">
+          <!-- Left: Start / Audio-Only / Pause / Stop -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnStart" class="btn-accent px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="7"></circle>
+              </svg>
+              <span>Start Recording</span>
+            </button>
+
+            <button id="btnStartAudioOnly" class="btn-secondary px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 cursor-pointer" title="Record Microphone + Notes without screen sharing">
+              <svg class="w-4 h-4" style="color: var(--accent);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"></path>
+                <path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"></path>
+              </svg>
+              <span>Audio-Only</span>
+            </button>
+
+            <button id="btnPause" class="btn-secondary px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 cursor-pointer hidden">
+              <svg id="iconPause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <rect x="6" y="5" width="4" height="14" rx="1"></rect>
+                <rect x="14" y="5" width="4" height="14" rx="1"></rect>
+              </svg>
+              <span id="labelPause">Pause</span>
+            </button>
+
+            <button id="btnStop" class="btn-danger px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 cursor-pointer hidden">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+              </svg>
+              <span>Stop</span>
+            </button>
+          </div>
+
+          <!-- Right: Mic Toggle & Audio Meter -->
+          <div class="flex flex-wrap items-center gap-3">
+            <!-- Live Audio Level Meter -->
+            <div class="flex items-center gap-2 px-3 py-2 rounded-xl" style="background: var(--bg-elevated); border: 1px solid var(--border-subtle);" title="Live Audio Input Level">
+              <svg class="w-3.5 h-3.5 shrink-0" style="color: var(--text-muted);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                <path d="M15.54 8.46a5 5 0 010 7.07"></path>
+              </svg>
+              <div class="w-16 h-2 rounded-full overflow-hidden" style="background: var(--bg-input);">
+                <div id="audioLevelBar" class="h-full w-0 rounded-full transition-all duration-75" style="background: var(--accent);"></div>
+              </div>
+            </div>
+
+            <!-- Include Microphone Toggle Switch -->
+            <label class="flex items-center gap-2.5 cursor-pointer select-none px-3 py-2 rounded-xl" style="background: var(--bg-elevated); border: 1px solid var(--border-subtle);">
+              <input id="toggleMic" type="checkbox" checked class="sr-only peer" />
+              <div class="w-9 h-5 rounded-full relative transition-colors bg-zinc-600 peer-checked:bg-emerald-500">
+                <span class="dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></span>
+              </div>
+              <span class="text-xs font-medium flex items-center gap-1.5" style="color: var(--text-primary);">
+                <svg class="w-3.5 h-3.5" style="color: var(--accent);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"></path>
+                  <path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"></path>
+                </svg>
+                Include Mic
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Post-Call Export & Audio Extraction Bar -->
+        <div class="px-3 sm:px-4 py-3 border-t flex flex-wrap items-center justify-between gap-2.5" style="border-color: var(--border-subtle); background: var(--bg-elevated);">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnDownloadVideo" disabled class="btn-secondary px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"></path>
+              </svg>
+              <span>Download Video (.webm)</span>
+            </button>
+
+            <button id="btnDownloadAudioWebm" disabled class="btn-secondary px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+              <svg class="w-3.5 h-3.5" style="color: var(--accent);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M9 18V5l12-2v13"></path>
+                <circle cx="6" cy="18" r="3"></circle>
+                <circle cx="18" cy="16" r="3"></circle>
+              </svg>
+              <span>Audio (.webm)</span>
+            </button>
+
+            <button id="btnExportWav" disabled class="btn-secondary px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+              <svg class="w-3.5 h-3.5" style="color: var(--accent-secondary);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M3 12h2l2-7 4 14 3-9 2 4h5"></path>
+              </svg>
+              <span>Export WAV</span>
+            </button>
+
+            <button id="btnExportMp3" disabled class="btn-accent px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"></path>
+              </svg>
+              <span id="labelExportMp3">Export MP3</span>
+            </button>
+          </div>
+
+          <!-- Standalone File Audio Extractor -->
+          <div class="flex items-center gap-2">
+            <input id="fileExtractInput" type="file" accept="video/*,audio/*" class="hidden" />
+            <button id="btnExtractFromFile" class="btn-secondary px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer" title="Extract audio (.mp3 or .wav) from an existing local video file">
+              <svg class="w-3.5 h-3.5" style="color: var(--accent);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path>
+                <path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"></path>
+              </svg>
+              <span>Extract Audio from File</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Audio & File Info Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="surface-card p-3.5 flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style="background: var(--badge-bg); color: var(--accent);">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M12 2a3 3 0 00-3 3v7a3 3 0 006 0V5a3 3 0 00-3-3z"></path>
+              <path d="M19 10v2a7 7 0 01-14 0v-2"></path>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-[11px]" style="color: var(--text-muted);">Audio Mixing</div>
+            <div id="audioStatusText" class="text-xs font-semibold truncate">System + Mic (Web Audio)</div>
+          </div>
+        </div>
+
+        <div class="surface-card p-3.5 flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style="background: var(--badge-bg); color: var(--accent);">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path>
+              <path d="M14 2v6h6"></path>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-[11px]" style="color: var(--text-muted);">Recorded Size</div>
+            <div id="fileSizeText" class="text-xs font-semibold font-mono-code">0.00 MB</div>
+          </div>
+        </div>
+
+        <div class="surface-card p-3.5 flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style="background: var(--badge-bg); color: var(--accent-secondary);">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="3" y="11" width="18" height="10" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0110 0v4"></path>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-[11px]" style="color: var(--text-muted);">Shortcut</div>
+            <div class="text-xs font-semibold font-mono-code">Alt+N / Ctrl+Shift+M</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: Timestamped Note-Taking Panel (5 cols on lg) -->
+    <aside class="lg:col-span-5 xl:col-span-4 flex flex-col surface-card overflow-hidden h-[680px] lg:h-[calc(100vh-128px)] min-h-[520px]">
+      <!-- Meeting Title Header -->
+      <div class="p-4 border-b" style="border-color: var(--border-subtle);">
+        <div class="flex items-center justify-between mb-1.5">
+          <label for="meetingTitle" class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Meeting Title</label>
+          <span id="saveIndicator" class="text-[11px]" style="color: var(--text-muted);">Auto-saved</span>
+        </div>
+        <input
+          id="meetingTitle"
+          type="text"
+          placeholder="e.g., Weekly Product Sync"
+          class="input-field w-full px-3 py-2 rounded-xl text-sm font-medium"
+        />
+      </div>
+
+      <!-- Tabs: Timestamped Notes | Summary / Scratchpad -->
+      <div class="flex border-b px-4 gap-5 text-xs font-semibold" style="border-color: var(--border-subtle); background: var(--bg-elevated);">
+        <button id="tabNotes" class="tab-btn active py-2.5 cursor-pointer flex items-center gap-1.5">
+          <span>Timestamped Notes</span>
+          <span id="noteCountBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-mono-code" style="background: var(--badge-bg); color: var(--badge-text);">0</span>
+        </button>
+        <button id="tabScratchpad" class="tab-btn py-2.5 cursor-pointer">
+          Summary / Scratchpad
+        </button>
+      </div>
+
+      <!-- Tab Panel 1: Timestamped Notes List -->
+      <div id="panelNotes" class="flex-1 flex flex-col min-h-0">
+        <!-- Scrollable Notes Feed -->
+        <div id="notesList" class="flex-1 overflow-y-auto p-3 sm:p-4 flex flex-col gap-2.5">
+          <!-- Empty state injected by JS -->
+        </div>
+
+        <!-- Note Composer -->
+        <div class="p-3 sm:p-4 border-t" style="border-color: var(--border-subtle); background: var(--bg-elevated);">
+          <!-- Quick Tag Chips -->
+          <div class="flex flex-wrap items-center gap-1.5 mb-2.5">
+            <span class="text-[11px] mr-1" style="color: var(--text-muted);">Tag:</span>
+            <button data-tag="Action Item" class="tag-chip text-[11px] font-medium px-2.5 py-1 rounded-full cursor-pointer transition-colors" style="background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--text-secondary);">Action Item</button>
+            <button data-tag="Decision" class="tag-chip text-[11px] font-medium px-2.5 py-1 rounded-full cursor-pointer transition-colors" style="background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--text-secondary);">Decision</button>
+            <button data-tag="Follow-up" class="tag-chip text-[11px] font-medium px-2.5 py-1 rounded-full cursor-pointer transition-colors" style="background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--text-secondary);">Follow-up</button>
+          </div>
+
+          <!-- Input Row -->
+          <div class="flex gap-2">
+            <input
+              id="noteInput"
+              type="text"
+              placeholder="Type a note and press Enter..."
+              class="input-field flex-1 px-3 py-2.5 rounded-xl text-sm min-w-0"
+            />
+            <button id="btnAddNote" class="btn-accent px-4 py-2.5 rounded-xl text-sm font-semibold shrink-0 cursor-pointer">
+              Add
+            </button>
+          </div>
+          <div class="mt-1.5 flex items-center justify-between text-[11px]" style="color: var(--text-muted);">
+            <span>Captures timestamp <strong id="nextTimestampPreview" class="font-mono-code" style="color: var(--accent);">[00:00:00]</strong></span>
+            <span>Enter to save</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab Panel 2: Freeform Scratchpad -->
+      <div id="panelScratchpad" class="flex-1 flex flex-col min-h-0 p-3 sm:p-4 hidden">
+        <label for="scratchpadInput" class="text-[11px] mb-2" style="color: var(--text-muted);">
+          Freeform meeting summary, agenda, or post-call takeaways (auto-saved):
+        </label>
+        <textarea
+          id="scratchpadInput"
+          placeholder="# Agenda &amp; Takeaways&#10;- Key discussion points...&#10;- Next steps..."
+          class="input-field flex-1 w-full p-3.5 rounded-xl text-sm leading-relaxed resize-none font-mono-code"
+        ></textarea>
+      </div>
+
+      <!-- Panel Footer: Export & Clear -->
+      <div class="px-3 sm:px-4 py-3 border-t flex flex-wrap items-center justify-between gap-2" style="border-color: var(--border-subtle);">
+        <div class="flex items-center gap-2">
+          <button id="btnExportMd" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"></path>
+            </svg>
+            Export (.md)
+          </button>
+          <button id="btnCopyNotes" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+              <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+            </svg>
+            Copy
+          </button>
+        </div>
+
+        <button id="btnClearSession" class="text-xs font-medium px-2.5 py-1.5 rounded-lg cursor-pointer transition-colors hover:bg-red-500/10" style="color: var(--danger);">
+          Clear Session
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- =====================================================================
+       FOOTER (Desktop / Tauri / Electron Readiness Status)
+       ===================================================================== -->
+  <footer class="w-full px-4 sm:px-6 py-2.5 border-t text-[11px]" style="border-color: var(--border-subtle); background: var(--bg-surface); color: var(--text-muted);">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span id="runtimeModeBadge" class="font-mono-code px-2 py-0.5 rounded-md font-medium" style="background: var(--badge-bg); color: var(--badge-text);">
+          Mode: Browser (WebM)
+        </span>
+        <span class="hidden sm:inline">• All recordings &amp; notes stay locally on your device.</span>
+      </div>
+      <div>
+        <span>Ready for Tauri / Electron IPC wrapper via <code class="font-mono-code">AppBridge</code></span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Custom Confirm Modal (No native confirm/alert) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div class="surface-card max-w-sm w-full p-5 shadow-2xl">
+      <h3 class="text-base font-bold mb-1.5">Clear Current Session?</h3>
+      <p class="text-xs leading-relaxed mb-4" style="color: var(--text-secondary);">
+        This will delete the meeting title, all timestamped notes, the scratchpad, and any unsaved video playback from memory. This cannot be undone.
+      </p>
+      <div class="flex justify-end gap-2">
+        <button id="modalCancel" class="btn-secondary px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer">Cancel</button>
+        <button id="modalConfirm" class="btn-danger px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer">Yes, Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <style>
+    /* Toggle switch knob movement */
+    #toggleMic:checked + div .dot {
+      transform: translateX(16px);
+    }
+    .theme-btn.active {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+    .theme-btn:not(.active) {
+      color: var(--text-muted);
+    }
+  </style>
+
+  <script>
+    /* =======================================================================
+       1. APP BRIDGE ABSTRACTION (Tauri / Electron / Browser Readiness)
+       Swap methods inside this object when wrapping as a Windows .exe later.
+       ======================================================================= */
+    const AppBridge = {
+      STORAGE_KEY: 'aegis_meet_session_v1',
+      THEME_KEY: 'aegis_meet_theme_v1',
+
+      /**
+       * Detects whether running inside Tauri, Electron, or a standard browser.
+       */
+      getRuntime() {
+        if (window.__TAURI__) return { id: 'tauri', label: 'Mode: Desktop (Tauri)' };
+        if (window.electronAPI) return { id: 'electron', label: 'Mode: Desktop (Electron)' };
+        return { id: 'browser', label: 'Mode: Browser (WebM)' };
+      },
+
+      /**
+       * Persists session state (notes, title, scratchpad).
+       * In Tauri/Electron, this can call an IPC command to write a JSON file.
+       */
+      saveState(state) {
+        try {
+          if (window.electronAPI && typeof window.electronAPI.saveNotes === 'function') {
+            window.electronAPI.saveNotes(state);
+            return;
+          }
+          localStorage.setItem(this.STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.error('Failed to save state:', err);
+        }
+      },
+
+      /**
+       * Loads persisted session state.
+       */
+      loadState() {
+        try {
+          const raw = localStorage.getItem(this.STORAGE_KEY);
+          if (!raw) return null;
+          return JSON.parse(raw);
+        } catch (err) {
+          console.error('Failed to load state:', err);
+          return null;
+        }
+      },
+
+      /**
+       * Saves recorded video blob to disk.
+       * In Tauri/Electron, this can pipe to FFmpeg to export native .mp4.
+       */
+      saveVideoBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 1500);
+      },
+
+      /**
+       * Saves text/markdown file to disk.
+       */
+      saveTextFile(content, filename, mime = 'text/markdown;charset=utf-8') {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 1000);
+      }
+    };
+
+    /* =======================================================================
+       2. APPLICATION STATE & DOM REFERENCES
+       ======================================================================= */
+    const state = {
+      title: '',
+      notes: [], // { id, timestampSec, timestampStr, text, tag }
+      scratchpad: '',
+      selectedTag: null,
+      editingNoteId: null,
+      isRecording: false,
+      isAudioOnly: false,
+      isPaused: false,
+      elapsedSeconds: 0,
+      hasPlayback: false,
+      hasAudioPlayback: false,
+      recordedBlob: null,
+      recordedAudioBlob: null,
+      playbackUrl: null,
+      mimeType: 'video/webm',
+      audioMimeType: 'audio/webm'
+    };
+
+    // Media & Audio references
+    let mediaRecorder = null;
+    let audioRecorder = null;
+    let displayStream = null;
+    let micStream = null;
+    let audioContext = null;
+    let analyserNode = null;
+    let meterRafId = null;
+    let mixedStream = null;
+    let mixedAudioStream = null;
+    let recordedChunks = [];
+    let recordedAudioChunks = [];
+    let timerInterval = null;
+
+    // DOM Element Shortcuts
+    const el = {
+      envWarningBanner: document.getElementById('envWarningBanner'),
+      envWarningText: document.getElementById('envWarningText'),
+      btnDownloadSelf: document.getElementById('btnDownloadSelf'),
+      btnDismissWarning: document.getElementById('btnDismissWarning'),
+      runtimeModeBadge: document.getElementById('runtimeModeBadge'),
+      statusDot: document.getElementById('statusDot'),
+      statusLabel: document.getElementById('statusLabel'),
+      timerDisplay: document.getElementById('timerDisplay'),
+      viewportModeIcon: document.getElementById('viewportModeIcon'),
+      viewportModeText: document.getElementById('viewportModeText'),
+      mimeBadge: document.getElementById('mimeBadge'),
+      videoViewport: document.getElementById('videoViewport'),
+      videoPlaceholder: document.getElementById('videoPlaceholder'),
+      liveOverlayBadge: document.getElementById('liveOverlayBadge'),
+      btnStart: document.getElementById('btnStart'),
+      btnStartAudioOnly: document.getElementById('btnStartAudioOnly'),
+      btnPause: document.getElementById('btnPause'),
+      labelPause: document.getElementById('labelPause'),
+      btnStop: document.getElementById('btnStop'),
+      toggleMic: document.getElementById('toggleMic'),
+      audioLevelBar: document.getElementById('audioLevelBar'),
+      audioStatusText: document.getElementById('audioStatusText'),
+      fileSizeText: document.getElementById('fileSizeText'),
+      btnDownloadVideo: document.getElementById('btnDownloadVideo'),
+      btnDownloadAudioWebm: document.getElementById('btnDownloadAudioWebm'),
+      btnExportWav: document.getElementById('btnExportWav'),
+      btnExportMp3: document.getElementById('btnExportMp3'),
+      labelExportMp3: document.getElementById('labelExportMp3'),
+      fileExtractInput: document.getElementById('fileExtractInput'),
+      btnExtractFromFile: document.getElementById('btnExtractFromFile'),
+      meetingTitle: document.getElementById('meetingTitle'),
+      saveIndicator: document.getElementById('saveIndicator'),
+      tabNotes: document.getElementById('tabNotes'),
+      tabScratchpad: document.getElementById('tabScratchpad'),
+      panelNotes: document.getElementById('panelNotes'),
+      panelScratchpad: document.getElementById('panelScratchpad'),
+      noteCountBadge: document.getElementById('noteCountBadge'),
+      notesList: document.getElementById('notesList'),
+      noteInput: document.getElementById('noteInput'),
+      btnAddNote: document.getElementById('btnAddNote'),
+      nextTimestampPreview: document.getElementById('nextTimestampPreview'),
+      scratchpadInput: document.getElementById('scratchpadInput'),
+      btnExportMd: document.getElementById('btnExportMd'),
+      btnCopyNotes: document.getElementById('btnCopyNotes'),
+      btnClearSession: document.getElementById('btnClearSession'),
+      confirmModal: document.getElementById('confirmModal'),
+      modalCancel: document.getElementById('modalCancel'),
+      modalConfirm: document.getElementById('modalConfirm'),
+      toastContainer: document.getElementById('toastContainer')
+    };
+
+    /* =======================================================================
+       5. ENVIRONMENT CHECK, AUDIO METER, RECORDING & PARALLEL AUDIO CAPTURE
+       ======================================================================= */
+    function checkEnvironmentSupport() {
+      const inIframe = (() => {
+        try { return window.self !== window.top; } catch (e) { return true; }
+      })();
+      const isSecure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+
+      if (inIframe || !isSecure) {
+        el.envWarningBanner.classList.remove('hidden');
+        if (inIframe) {
+          el.envWarningText.innerHTML = 'Embedded preview detected: browsers block screen capture inside sandboxed iframes. Open the downloaded file in <strong>Chrome/Edge</strong> or host on <strong>Netlify (HTTPS)</strong>, or use <strong>Audio-Only Mode</strong> below.';
+        } else {
+          el.envWarningText.innerHTML = 'Insecure origin detected: screen capture requires <strong>HTTPS</strong> or <strong>localhost</strong>. Host on Netlify/GitHub Pages or run locally, or use <strong>Audio-Only Mode</strong>.';
+        }
+      }
+    }
+
+    function selectSupportedMimeType() {
+      const candidates = [
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      for (const mime of candidates) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(mime)) {
+          return mime;
+        }
+      }
+      return 'video/webm';
+    }
+
+    function selectSupportedAudioMimeType() {
+      const candidates = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus'
+      ];
+      for (const mime of candidates) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(mime)) {
+          return mime;
+        }
+      }
+      return 'audio/webm';
+    }
+
+    function startAudioMeter(ctx, sourceNode) {
+      stopAudioMeter();
+      try {
+        analyserNode = ctx.createAnalyser();
+        analyserNode.fftSize = 256;
+        sourceNode.connect(analyserNode);
+        const dataArray = new Uint8Array(analyserNode.frequencyBinCount);
+
+        const updateMeter = () => {
+          if (!analyserNode || !state.isRecording) return;
+          analyserNode.getByteFrequencyData(dataArray);
+          let sum = 0;
+          for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+          const avg = sum / dataArray.length;
+          const pct = Math.min(100, Math.round((avg / 128) * 100));
+          el.audioLevelBar.style.width = state.isPaused ? '0%' : `${pct}%`;
+          meterRafId = requestAnimationFrame(updateMeter);
+        };
+        meterRafId = requestAnimationFrame(updateMeter);
+      } catch (e) {
+        console.warn('Audio meter unavailable:', e);
+      }
+    }
+
+    function stopAudioMeter() {
+      if (meterRafId) {
+        cancelAnimationFrame(meterRafId);
+        meterRafId = null;
+      }
+      analyserNode = null;
+      el.audioLevelBar.style.width = '0%';
+    }
+
+    function getDisplayMediaErrorMessage(err) {
+      if (!err) return 'Unable to start screen capture.';
+      const msg = (err.message || '').toLowerCase();
+      if (err.name === 'NotAllowedError') {
+        if (msg.includes('permission policy') || msg.includes('disallowed by permissions policy')) {
+          return 'Screen capture is blocked by the page/preview sandbox policy. Open index.html in Chrome/Edge or host on HTTPS.';
+        }
+        return 'Screen sharing was cancelled or permission was denied.';
+      }
+      if (err.name === 'NotFoundError') {
+        return 'No screen or capture source was found on this device.';
+      }
+      if (err.name === 'AbortError') {
+        return 'Screen sharing aborted before starting. Please try again.';
+      }
+      if (err.name === 'NotReadableError') {
+        return 'Could not read the selected screen/window. Check Windows 11 privacy settings.';
+      }
+      return `Capture error (${err.name}): ${err.message || 'Please check browser permissions.'}`;
+    }
+
+    async function startRecording(audioOnly = false) {
+      if (!audioOnly && (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia)) {
+        showToast('Screen capture is not supported here. Try Audio-Only Mode.', 'error');
+        return;
+      }
+
+      try {
+        displayStream = null;
+        micStream = null;
+
+        // 1. Capture screen if not in Audio-Only Mode
+        if (!audioOnly) {
+          displayStream = await navigator.mediaDevices.getDisplayMedia({
+            video: { frameRate: { ideal: 30, max: 60 } },
+            audio: true
+          });
+        }
+
+        // 2. Capture microphone (required in Audio-Only mode, optional/graceful in Screen mode)
+        if (audioOnly || el.toggleMic.checked) {
+          try {
+            micStream = await navigator.mediaDevices.getUserMedia({
+              audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true
+              }
+            });
+          } catch (micErr) {
+            if (audioOnly) {
+              showToast('Microphone access denied. Please allow mic permissions for Audio-Only Mode.', 'error');
+              cleanupStreams();
+              return;
+            } else {
+              showToast('Mic unavailable or denied — continuing with screen & system audio.', 'info');
+            }
+          }
+        }
+
+        // 3. Mix audio tracks via Web Audio API so both system & mic are recorded
+        const hasDisplayAudio = displayStream && displayStream.getAudioTracks().length > 0;
+        const hasMicAudio = micStream && micStream.getAudioTracks().length > 0;
+        const combinedTracks = displayStream ? [...displayStream.getVideoTracks()] : [];
+        mixedAudioStream = null;
+
+        if (hasDisplayAudio || hasMicAudio) {
+          audioContext = new (window.AudioContext || window.webkitAudioContext)();
+          const destination = audioContext.createMediaStreamDestination();
+
+          if (hasDisplayAudio) {
+            const sysSource = audioContext.createMediaStreamSource(displayStream);
+            sysSource.connect(destination);
+          }
+          if (hasMicAudio) {
+            const micSource = audioContext.createMediaStreamSource(micStream);
+            micSource.connect(destination);
+          }
+
+          // Connect live level meter to mixed audio stream
+          const meterSource = audioContext.createMediaStreamSource(destination.stream);
+          startAudioMeter(audioContext, meterSource);
+
+          mixedAudioStream = new MediaStream(destination.stream.getAudioTracks());
+          destination.stream.getAudioTracks().forEach(track => combinedTracks.push(track));
+
+          el.audioStatusText.textContent = audioOnly
+            ? 'Microphone Only (Audio Mode)'
+            : hasDisplayAudio && hasMicAudio
+            ? 'System + Mic (Mixed)'
+            : hasDisplayAudio
+            ? 'System Audio Only'
+            : 'Microphone Only';
+        } else {
+          el.audioStatusText.textContent = 'Video Only (No Audio)';
+          showToast('No audio tracks detected. Check "Also share system/tab audio" next time.', 'info');
+        }
+
+        // 4. Clean up previous playback URL
+        if (state.playbackUrl) {
+          URL.revokeObjectURL(state.playbackUrl);
+          state.playbackUrl = null;
+        }
+        state.recordedBlob = null;
+        state.recordedAudioBlob = null;
+        state.hasPlayback = false;
+        state.hasAudioPlayback = false;
+        state.isAudioOnly = audioOnly;
+        recordedChunks = [];
+        recordedAudioChunks = [];
+        el.fileSizeText.textContent = '0.00 MB';
+
+        // 5. Initialize primary recorder (video+audio, or audio-only)
+        if (!audioOnly) {
+          mixedStream = new MediaStream(combinedTracks);
+          state.mimeType = selectSupportedMimeType();
+          el.mimeBadge.textContent = state.mimeType.split(';')[0];
+
+          mediaRecorder = new MediaRecorder(mixedStream, { mimeType: state.mimeType });
+          mediaRecorder.ondataavailable = (event) => {
+            if (event.data && event.data.size > 0) {
+              recordedChunks.push(event.data);
+              const totalSize = recordedChunks.reduce((acc, c) => acc + c.size, 0);
+              el.fileSizeText.textContent = formatBytes(totalSize);
+            }
+          };
+          mediaRecorder.onstop = handleRecordingStopped;
+
+          displayStream.getVideoTracks()[0].addEventListener('ended', () => {
+            if (state.isRecording) stopRecording();
+          });
+
+          // Live preview (muted locally to prevent echo)
+          el.videoViewport.srcObject = displayStream;
+          el.videoViewport.src = '';
+          el.videoViewport.muted = true;
+          el.videoViewport.controls = false;
+          el.videoViewport.classList.remove('hidden');
+          el.videoPlaceholder.classList.add('hidden');
+          el.liveOverlayBadge.classList.remove('hidden');
+          await el.videoViewport.play().catch(() => {});
+        } else {
+          mediaRecorder = null;
+          el.mimeBadge.textContent = 'audio/webm';
+          el.videoViewport.classList.add('hidden');
+          el.videoPlaceholder.classList.remove('hidden');
+          el.liveOverlayBadge.classList.add('hidden');
+        }
+
+        // 6. Initialize parallel audio-only recorder
+        if (mixedAudioStream) {
+          state.audioMimeType = selectSupportedAudioMimeType();
+          audioRecorder = new MediaRecorder(mixedAudioStream, { mimeType: state.audioMimeType });
+          audioRecorder.ondataavailable = (event) => {
+            if (event.data && event.data.size > 0) {
+              recordedAudioChunks.push(event.data);
+              if (audioOnly) {
+                const totalSize = recordedAudioChunks.reduce((acc, c) => acc + c.size, 0);
+                el.fileSizeText.textContent = formatBytes(totalSize);
+              }
+            }
+          };
+          if (audioOnly) {
+            audioRecorder.onstop = handleRecordingStopped;
+          }
+          audioRecorder.start(1000);
+        } else {
+          audioRecorder = null;
+        }
+
+        if (mediaRecorder) mediaRecorder.start(1000);
+
+        state.isRecording = true;
+        state.isPaused = false;
+        state.elapsedSeconds = 0;
+        startTimer();
+        updateRecordingUI();
+        showToast(audioOnly ? 'Audio-only recording started!' : 'Recording started!', 'success');
+      } catch (err) {
+        cleanupStreams();
+        console.error('Recording error:', err);
+        showToast(getDisplayMediaErrorMessage(err), err && err.name === 'NotAllowedError' ? 'info' : 'error');
+      }
+    }
+
+    function togglePauseRecording() {
+      if (!state.isRecording) return;
+      if (state.isPaused) {
+        if (mediaRecorder && mediaRecorder.state === 'paused') mediaRecorder.resume();
+        if (audioRecorder && audioRecorder.state === 'paused') audioRecorder.resume();
+        state.isPaused = false;
+        showToast('Recording resumed.', 'info');
+      } else {
+        if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.pause();
+        if (audioRecorder && audioRecorder.state === 'recording') audioRecorder.pause();
+        state.isPaused = true;
+        showToast('Recording paused.', 'info');
+      }
+      updateRecordingUI();
+    }
+
+    function stopRecording() {
+      if (!state.isRecording) return;
+      state.isRecording = false;
+      state.isPaused = false;
+      stopTimer();
+      stopAudioMeter();
+      try {
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+          mediaRecorder.stop();
+        }
+        if (audioRecorder && audioRecorder.state !== 'inactive') {
+          audioRecorder.stop();
+        }
+      } catch (err) {
+        console.error('Error stopping recorder:', err);
+      }
+      cleanupStreams();
+    }
+
+    function handleRecordingStopped() {
+      // Allow a brief tick for parallel audio chunks to finalize
+      setTimeout(() => {
+        if (recordedAudioChunks.length > 0) {
+          state.recordedAudioBlob = new Blob(recordedAudioChunks, { type: state.audioMimeType || 'audio/webm' });
+          state.hasAudioPlayback = true;
+        }
+
+        if (!state.isAudioOnly && recordedChunks.length > 0) {
+          state.recordedBlob = new Blob(recordedChunks, { type: state.mimeType || 'video/webm' });
+          state.playbackUrl = URL.createObjectURL(state.recordedBlob);
+          state.hasPlayback = true;
+
+          el.videoViewport.srcObject = null;
+          el.videoViewport.src = state.playbackUrl;
+          el.videoViewport.muted = false;
+          el.videoViewport.controls = true;
+          el.videoViewport.classList.remove('hidden');
+          el.videoPlaceholder.classList.add('hidden');
+          el.liveOverlayBadge.classList.add('hidden');
+          el.fileSizeText.textContent = formatBytes(state.recordedBlob.size);
+        } else if (state.isAudioOnly && state.recordedAudioBlob) {
+          state.playbackUrl = URL.createObjectURL(state.recordedAudioBlob);
+          state.hasPlayback = true;
+
+          el.videoViewport.srcObject = null;
+          el.videoViewport.src = state.playbackUrl;
+          el.videoViewport.muted = false;
+          el.videoViewport.controls = true;
+          el.videoViewport.classList.remove('hidden');
+          el.videoPlaceholder.classList.add('hidden');
+          el.fileSizeText.textContent = formatBytes(state.recordedAudioBlob.size);
+        }
+
+        updateRecordingUI();
+        if (state.hasPlayback || state.hasAudioPlayback) {
+          showToast('Recording saved in memory. Ready for video/audio export!', 'success');
+        }
+      }, 150);
+    }
+
+    function cleanupStreams() {
+      stopAudioMeter();
+      if (displayStream) {
+        displayStream.getTracks().forEach(t => t.stop());
+        displayStream = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+      }
+      if (audioContext && audioContext.state !== 'closed') {
+        audioContext.close().catch(() => {});
+        audioContext = null;
+      }
+      mixedStream = null;
+      mixedAudioStream = null;
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0.00 MB';
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function formatTime(totalSeconds) {
+      const sec = Math.max(0, Math.floor(totalSeconds || 0));
+      const hrs = String(Math.floor(sec / 3600)).padStart(2, '0');
+      const mins = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+      const secs = String(sec % 60).padStart(2, '0');
+      return `${hrs}:${mins}:${secs}`;
+    }
+
+    function getDateSlug() {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function sanitizeFilename(name) {
+      return (name || 'meeting')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'meeting';
+    }
+
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      toast.className = 'toast-enter px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg flex items-center gap-2 border pointer-events-auto';
+      toast.style.backgroundColor = 'var(--bg-elevated)';
+      toast.style.color = 'var(--text-primary)';
+      toast.style.borderColor = type === 'error' ? 'var(--danger)' : type === 'success' ? 'var(--accent)' : 'var(--border-subtle)';
+      toast.textContent = message;
+      el.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 2800);
+    }
+
+    function flashSaved() {
+      el.saveIndicator.textContent = 'Saving...';
+      setTimeout(() => {
+        el.saveIndicator.textContent = 'Auto-saved';
+      }, 350);
+    }
+
+    function persistSession() {
+      AppBridge.saveState({
+        title: state.title,
+        notes: state.notes,
+        scratchpad: state.scratchpad
+      });
+      flashSaved();
+    }
+
+    /* =======================================================================
+       4. THEME SWITCHER
+       ======================================================================= */
+    function applyTheme(themeName) {
+      document.documentElement.setAttribute('data-theme', themeName);
+      localStorage.setItem(AppBridge.THEME_KEY, themeName);
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.setTheme === themeName);
+      });
+    }
+
+    document.querySelectorAll('.theme-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyTheme(btn.dataset.setTheme));
+    });
+
+    /* =======================================================================
+       5. RECORDING & DUAL AUDIO MIXING
+       ======================================================================= */
+    function selectSupportedMimeType() {
+      const candidates = [
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      for (const mime of candidates) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(mime)) {
+          return mime;
+        }
+      }
+      return 'video/webm';
+    }
+
+    async function startRecording() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        showToast('Screen capture is not supported in this browser.', 'error');
+        return;
+      }
+
+      try {
+        // 1. Capture screen / window / tab video + system/tab audio
+        displayStream = await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: { ideal: 30, max: 60 } },
+          audio: true
+        });
+
+        // 2. Optionally capture microphone
+        micStream = null;
+        if (el.toggleMic.checked) {
+          try {
+            micStream = await navigator.mediaDevices.getUserMedia({
+              audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true
+              }
+            });
+          } catch (micErr) {
+            showToast('Mic denied or unavailable — recording system audio only.', 'error');
+          }
+        }
+
+        // 3. Mix audio tracks via Web Audio API so both system & mic are recorded
+        const hasDisplayAudio = displayStream.getAudioTracks().length > 0;
+        const hasMicAudio = micStream && micStream.getAudioTracks().length > 0;
+        const combinedTracks = [...displayStream.getVideoTracks()];
+
+        if (hasDisplayAudio || hasMicAudio) {
+          audioContext = new (window.AudioContext || window.webkitAudioContext)();
+          const destination = audioContext.createMediaStreamDestination();
+
+          if (hasDisplayAudio) {
+            const sysSource = audioContext.createMediaStreamSource(displayStream);
+            sysSource.connect(destination);
+          }
+          if (hasMicAudio) {
+            const micSource = audioContext.createMediaStreamSource(micStream);
+            micSource.connect(destination);
+          }
+
+          destination.stream.getAudioTracks().forEach(track => combinedTracks.push(track));
+          el.audioStatusText.textContent =
+            hasDisplayAudio && hasMicAudio
+              ? 'System + Mic (Mixed)'
+              : hasDisplayAudio
+              ? 'System Audio Only'
+              : 'Microphone Only';
+        } else {
+          el.audioStatusText.textContent = 'Video Only (No Audio)';
+          showToast('No audio tracks detected. Remember to check "Share system audio".', 'info');
+        }
+
+        mixedStream = new MediaStream(combinedTracks);
+
+        // 4. Clean up previous playback URL if any
+        if (state.playbackUrl) {
+          URL.revokeObjectURL(state.playbackUrl);
+          state.playbackUrl = null;
+        }
+        state.recordedBlob = null;
+        state.hasPlayback = false;
+        recordedChunks = [];
+        el.fileSizeText.textContent = '0.00 MB';
+
+        // 5. Initialize MediaRecorder
+        state.mimeType = selectSupportedMimeType();
+        el.mimeBadge.textContent = state.mimeType.split(';')[0];
+
+        mediaRecorder = new MediaRecorder(mixedStream, { mimeType: state.mimeType });
+        mediaRecorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) {
+            recordedChunks.push(event.data);
+            const totalSize = recordedChunks.reduce((acc, c) => acc + c.size, 0);
+            el.fileSizeText.textContent = formatBytes(totalSize);
+          }
+        };
+        mediaRecorder.onstop = handleRecordingStopped;
+
+        // If user clicks browser's native "Stop sharing" button
+        displayStream.getVideoTracks()[0].addEventListener('ended', () => {
+          if (state.isRecording) stopRecording();
+        });
+
+        // 6. Start live preview (muted locally to prevent echo)
+        el.videoViewport.srcObject = displayStream;
+        el.videoViewport.src = '';
+        el.videoViewport.muted = true;
+        el.videoViewport.controls = false;
+        el.videoViewport.classList.remove('hidden');
+        el.videoPlaceholder.classList.add('hidden');
+        el.liveOverlayBadge.classList.remove('hidden');
+        await el.videoViewport.play().catch(() => {});
+
+        // 7. Start recording & timer
+        mediaRecorder.start(1000); // Emit chunk every 1s for live size updates
+        state.isRecording = true;
+        state.isPaused = false;
+        state.elapsedSeconds = 0;
+        startTimer();
+        updateRecordingUI();
+        showToast('Recording started!', 'success');
+      } catch (err) {
+        cleanupStreams();
+        if (err && err.name === 'NotAllowedError') {
+          showToast('Screen sharing was cancelled.', 'info');
+        } else {
+          console.error('Recording error:', err);
+          showToast('Unable to start recording. Check permissions.', 'error');
+        }
+      }
+    }
+
+    function togglePauseRecording() {
+      if (!mediaRecorder || !state.isRecording) return;
+      if (state.isPaused) {
+        mediaRecorder.resume();
+        state.isPaused = false;
+        showToast('Recording resumed.', 'info');
+      } else {
+        mediaRecorder.pause();
+        state.isPaused = true;
+        showToast('Recording paused.', 'info');
+      }
+      updateRecordingUI();
+    }
+
+    function stopRecording() {
+      if (!mediaRecorder || !state.isRecording) return;
+      state.isRecording = false;
+      state.isPaused = false;
+      stopTimer();
+      try {
+        if (mediaRecorder.state !== 'inactive') {
+          mediaRecorder.stop();
+        }
+      } catch (err) {
+        console.error('Error stopping MediaRecorder:', err);
+      }
+      cleanupStreams();
+    }
+
+    function handleRecordingStopped() {
+      if (recordedChunks.length === 0) {
+        updateRecordingUI();
+        return;
+      }
+      state.recordedBlob = new Blob(recordedChunks, { type: state.mimeType || 'video/webm' });
+      state.playbackUrl = URL.createObjectURL(state.recordedBlob);
+      state.hasPlayback = true;
+
+      // Switch video viewport to playback mode with native controls
+      el.videoViewport.srcObject = null;
+      el.videoViewport.src = state.playbackUrl;
+      el.videoViewport.muted = false;
+      el.videoViewport.controls = true;
+      el.videoViewport.classList.remove('hidden');
+      el.videoPlaceholder.classList.add('hidden');
+      el.liveOverlayBadge.classList.add('hidden');
+
+      el.fileSizeText.textContent = formatBytes(state.recordedBlob.size);
+      updateRecordingUI();
+      showToast('Recording saved in memory. Ready for playback & download!', 'success');
+    }
+
+    function cleanupStreams() {
+      if (displayStream) {
+        displayStream.getTracks().forEach(t => t.stop());
+        displayStream = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+      }
+      if (audioContext && audioContext.state !== 'closed') {
+        audioContext.close().catch(() => {});
+        audioContext = null;
+      }
+      mixedStream = null;
+    }
+
+    function startTimer() {
+      stopTimer();
+      updateTimerDisplay();
+      timerInterval = setInterval(() => {
+        if (!state.isPaused && state.isRecording) {
+          state.elapsedSeconds += 1;
+          updateTimerDisplay();
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function updateTimerDisplay() {
+      const formatted = formatTime(state.elapsedSeconds);
+      if (el.timerDisplay) el.timerDisplay.textContent = formatted;
+      if (el.nextTimestampPreview) el.nextTimestampPreview.textContent = `[${formatted}]`;
+    }
+
+    function updateRecordingUI() {
+      if (state.isRecording) {
+        el.btnStart.classList.add('hidden');
+        el.btnStartAudioOnly.classList.add('hidden');
+        el.btnPause.classList.remove('hidden');
+        el.btnStop.classList.remove('hidden');
+        el.btnDownloadVideo.disabled = true;
+        el.btnDownloadAudioWebm.disabled = true;
+        el.btnExportWav.disabled = true;
+        el.btnExportMp3.disabled = true;
+        el.toggleMic.disabled = true;
+
+        if (state.isPaused) {
+          if (el.statusDot) {
+            el.statusDot.classList.remove('recording-dot');
+            el.statusDot.style.backgroundColor = 'var(--warning)';
+          }
+          if (el.statusLabel) el.statusLabel.textContent = 'Paused';
+          el.labelPause.textContent = 'Resume';
+          el.viewportModeIcon.style.backgroundColor = 'var(--warning)';
+          el.viewportModeText.textContent = 'Recording Paused';
+        } else {
+          if (el.statusDot) {
+            el.statusDot.classList.add('recording-dot');
+            el.statusDot.style.backgroundColor = 'var(--danger)';
+          }
+          if (el.statusLabel) el.statusLabel.textContent = state.isAudioOnly ? 'Audio Rec' : 'Recording';
+          el.labelPause.textContent = 'Pause';
+          el.viewportModeIcon.style.backgroundColor = 'var(--danger)';
+          el.viewportModeText.textContent = state.isAudioOnly ? 'Live Audio-Only Capture' : 'Live Screen Capture';
+        }
+      } else {
+        el.btnStart.classList.remove('hidden');
+        el.btnStartAudioOnly.classList.remove('hidden');
+        el.btnPause.classList.add('hidden');
+        el.btnStop.classList.add('hidden');
+        el.toggleMic.disabled = false;
+        if (el.statusDot) el.statusDot.classList.remove('recording-dot');
+
+        el.btnDownloadVideo.disabled = !state.recordedBlob;
+        el.btnDownloadAudioWebm.disabled = !state.recordedAudioBlob;
+        el.btnExportWav.disabled = !state.recordedAudioBlob;
+        el.btnExportMp3.disabled = !state.recordedAudioBlob;
+
+        if (state.hasPlayback || state.hasAudioPlayback) {
+          if (el.statusDot) el.statusDot.style.backgroundColor = 'var(--accent)';
+          if (el.statusLabel) el.statusLabel.textContent = 'Playback';
+          el.viewportModeIcon.style.backgroundColor = 'var(--accent)';
+          el.viewportModeText.textContent = state.isAudioOnly ? 'Audio Playback Mode' : 'Post-Call Playback Mode';
+        } else {
+          if (el.statusDot) el.statusDot.style.backgroundColor = 'var(--text-muted)';
+          if (el.statusLabel) el.statusLabel.textContent = 'Ready';
+          el.viewportModeIcon.style.backgroundColor = 'var(--text-muted)';
+          el.viewportModeText.textContent = 'Standby — No Active Stream';
+        }
+      }
+    }
+
+    /* =======================================================================
+       5B. CLIENT-SIDE WAV & MP3 AUDIO ENCODERS
+       ======================================================================= */
+    async function decodeBlobToAudioBuffer(blob) {
+      const arrayBuffer = await blob.arrayBuffer();
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      try {
+        return await ctx.decodeAudioData(arrayBuffer);
+      } finally {
+        ctx.close().catch(() => {});
+      }
+    }
+
+    function encodeAudioBufferToWav(audioBuffer) {
+      const numChannels = audioBuffer.numberOfChannels;
+      const sampleRate = audioBuffer.sampleRate;
+      const format = 1; // PCM
+      const bitDepth = 16;
+      const samples = audioBuffer.length;
+      const dataLength = samples * numChannels * (bitDepth / 8);
+      const buffer = new ArrayBuffer(44 + dataLength);
+      const view = new DataView(buffer);
+
+      const writeString = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+
+      writeString(0, 'RIFF');
+      view.setUint32(4, 36 + dataLength, true);
+      writeString(8, 'WAVE');
+      writeString(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, format, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * numChannels * (bitDepth / 8), true);
+      view.setUint16(32, numChannels * (bitDepth / 8), true);
+      view.setUint16(34, bitDepth, true);
+      writeString(36, 'data');
+      view.setUint32(40, dataLength, true);
+
+      const channels = [];
+      for (let ch = 0; ch < numChannels; ch++) {
+        channels.push(audioBuffer.getChannelData(ch));
+      }
+
+      let offset = 44;
+      for (let i = 0; i < samples; i++) {
+        for (let ch = 0; ch < numChannels; ch++) {
+          const sample = Math.max(-1, Math.min(1, channels[ch][i]));
+          view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+          offset += 2;
+        }
+      }
+
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    function floatTo16BitPCM(float32Array) {
+      const pcm = new Int16Array(float32Array.length);
+      for (let i = 0; i < float32Array.length; i++) {
+        const s = Math.max(-1, Math.min(1, float32Array[i]));
+        pcm[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      return pcm;
+    }
+
+    function encodeAudioBufferToMp3(audioBuffer, kbps = 128) {
+      if (typeof window.lamejs === 'undefined') {
+        throw new Error('MP3 encoder (lamejs) not loaded.');
+      }
+      const numChannels = Math.min(2, audioBuffer.numberOfChannels);
+      const mp3Encoder = new lamejs.Mp3Encoder(numChannels, audioBuffer.sampleRate, kbps);
+      const left = floatTo16BitPCM(audioBuffer.getChannelData(0));
+      const right = numChannels === 2 ? floatTo16BitPCM(audioBuffer.getChannelData(1)) : left;
+      const sampleBlockSize = 1152;
+      const mp3Data = [];
+
+      for (let i = 0; i < left.length; i += sampleBlockSize) {
+        const leftChunk = left.subarray(i, i + sampleBlockSize);
+        const rightChunk = numChannels === 2 ? right.subarray(i, i + sampleBlockSize) : undefined;
+        const mp3buf = numChannels === 2
+          ? mp3Encoder.encodeBuffer(leftChunk, rightChunk)
+          : mp3Encoder.encodeBuffer(leftChunk);
+        if (mp3buf.length > 0) mp3Data.push(mp3buf);
+      }
+
+      const endBuf = mp3Encoder.flush();
+      if (endBuf.length > 0) mp3Data.push(endBuf);
+
+      return new Blob(mp3Data, { type: 'audio/mp3' });
+    }
+
+    async function exportAudioBlob(blob, format, baseName) {
+      try {
+        showToast(`Converting audio to .${format.toUpperCase()}...`, 'info');
+        const audioBuffer = await decodeBlobToAudioBuffer(blob);
+        if (format === 'mp3') {
+          try {
+            const mp3Blob = encodeAudioBufferToMp3(audioBuffer, 128);
+            AppBridge.saveVideoBlob(mp3Blob, `${baseName}.mp3`);
+            showToast(`Exported ${baseName}.mp3`, 'success');
+          } catch (mp3Err) {
+            console.warn('Falling back to WAV:', mp3Err);
+            const wavBlob = encodeAudioBufferToWav(audioBuffer);
+            AppBridge.saveVideoBlob(wavBlob, `${baseName}.wav`);
+            showToast('MP3 library unavailable — exported as .wav instead.', 'info');
+          }
+        } else {
+          const wavBlob = encodeAudioBufferToWav(audioBuffer);
+          AppBridge.saveVideoBlob(wavBlob, `${baseName}.wav`);
+          showToast(`Exported ${baseName}.wav`, 'success');
+        }
+      } catch (err) {
+        console.error('Audio export failed:', err);
+        showToast('Could not decode audio track from this file.', 'error');
+      }
+    }
+
+    /* =======================================================================
+       6. TIMESTAMPED NOTES MANAGEMENT
+       ======================================================================= */
+    function addNote() {
+      const text = el.noteInput.value.trim();
+      if (!text) return;
+
+      const sec = state.isRecording ? state.elapsedSeconds : 0;
+      const newNote = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        timestampSec: sec,
+        timestampStr: formatTime(sec),
+        text,
+        tag: state.selectedTag
+      };
+
+      state.notes.push(newNote);
+      el.noteInput.value = '';
+      renderNotes();
+      persistSession();
+
+      // Scroll to bottom smoothly
+      el.notesList.scrollTop = el.notesList.scrollHeight;
+    }
+
+    function jumpToTimestamp(seconds) {
+      if (!state.hasPlayback || !el.videoViewport.src) {
+        showToast('Stop recording first to jump to timestamps in playback.', 'info');
+        return;
+      }
+      el.videoViewport.currentTime = seconds;
+      el.videoViewport.play().catch(() => {});
+    }
+
+    function deleteNote(id) {
+      state.notes = state.notes.filter(n => n.id !== id);
+      renderNotes();
+      persistSession();
+    }
+
+    function startEditNote(id) {
+      state.editingNoteId = id;
+      renderNotes();
+    }
+
+    function saveEditNote(id, newText) {
+      const trimmed = newText.trim();
+      if (trimmed) {
+        const note = state.notes.find(n => n.id === id);
+        if (note) note.text = trimmed;
+        persistSession();
+      }
+      state.editingNoteId = null;
+      renderNotes();
+    }
+
+    function renderNotes() {
+      el.noteCountBadge.textContent = String(state.notes.length);
+      el.notesList.innerHTML = '';
+
+      if (state.notes.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'flex-1 flex flex-col items-center justify-center text-center px-6 py-10';
+        empty.innerHTML = `
+          <div class="w-11 h-11 rounded-xl flex items-center justify-center mb-3" style="background: var(--badge-bg); color: var(--accent);">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+          </div>
+          <p class="text-sm font-semibold mb-1">No notes yet</p>
+          <p class="text-xs leading-relaxed" style="color: var(--text-muted);">
+            Type below during your call. Every note gets tagged with the exact elapsed timestamp so you can jump back in playback.
+          </p>
+        `;
+        el.notesList.appendChild(empty);
+        return;
+      }
+
+      state.notes.forEach(note => {
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-xl flex flex-col gap-1.5 group transition-colors';
+        card.style.backgroundColor = 'var(--bg-elevated)';
+        card.style.border = '1px solid var(--border-subtle)';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-center justify-between gap-2';
+
+        const leftMeta = document.createElement('div');
+        leftMeta.className = 'flex items-center gap-1.5 flex-wrap';
+
+        // Clickable timestamp badge
+        const tsBtn = document.createElement('button');
+        tsBtn.className = 'timestamp-badge font-mono-code text-[11px] font-semibold px-2 py-0.5 rounded-md cursor-pointer';
+        tsBtn.textContent = `[${note.timestampStr}]`;
+        tsBtn.title = 'Click to jump video to this timestamp';
+        tsBtn.addEventListener('click', () => jumpToTimestamp(note.timestampSec));
+        leftMeta.appendChild(tsBtn);
+
+        if (note.tag) {
+          const tagSpan = document.createElement('span');
+          tagSpan.className = 'text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-md';
+          tagSpan.style.backgroundColor = 'var(--bg-input)';
+          tagSpan.style.color = 'var(--accent-secondary)';
+          tagSpan.style.border = '1px solid var(--border-subtle)';
+          tagSpan.textContent = note.tag;
+          leftMeta.appendChild(tagSpan);
+        }
+
+        // Actions (Edit / Delete)
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity';
+
+        const editBtn = document.createElement('button');
+        editBtn.className = 'p-1 rounded hover:bg-white/10 cursor-pointer';
+        editBtn.style.color = 'var(--text-secondary)';
+        editBtn.title = 'Edit note';
+        editBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`;
+        editBtn.addEventListener('click', () => startEditNote(note.id));
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'p-1 rounded hover:bg-red-500/15 cursor-pointer';
+        delBtn.style.color = 'var(--danger)';
+        delBtn.title = 'Delete note';
+        delBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"></path></svg>`;
+        delBtn.addEventListener('click', () => deleteNote(note.id));
+
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
+
+        topRow.appendChild(leftMeta);
+        topRow.appendChild(actions);
+        card.appendChild(topRow);
+
+        // Content or Edit Input
+        if (state.editingNoteId === note.id) {
+          const editRow = document.createElement('div');
+          editRow.className = 'flex gap-1.5 mt-1';
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.value = note.text;
+          input.className = 'input-field flex-1 px-2.5 py-1.5 rounded-lg text-xs';
+          input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') saveEditNote(note.id, input.value);
+            if (e.key === 'Escape') {
+              state.editingNoteId = null;
+              renderNotes();
+            }
+          });
+          const saveBtn = document.createElement('button');
+          saveBtn.className = 'btn-accent px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer';
+          saveBtn.textContent = 'Save';
+          saveBtn.addEventListener('click', () => saveEditNote(note.id, input.value));
+          editRow.appendChild(input);
+          editRow.appendChild(saveBtn);
+          card.appendChild(editRow);
+          setTimeout(() => input.focus(), 0);
+        } else {
+          const textP = document.createElement('p');
+          textP.className = 'text-xs sm:text-sm leading-relaxed break-words';
+          textP.textContent = note.text;
+          card.appendChild(textP);
+        }
+
+        el.notesList.appendChild(card);
+      });
+    }
+
+    /* =======================================================================
+       7. EXPORT, COPY & CLEAR
+       ======================================================================= */
+    function buildMarkdownExport() {
+      const title = state.title.trim() || 'Untitled Meeting';
+      const lines = [
+        `# ${title}`,
+        `Date: ${getDateSlug()}`,
+        '',
+        '## Timestamped Notes'
+      ];
+
+      if (state.notes.length === 0) {
+        lines.push('_No timestamped notes recorded._');
+      } else {
+        state.notes.forEach(n => {
+          const tagPart = n.tag ? `**[${n.tag}]** ` : '';
+          lines.push(`- \`[${n.timestampStr}]\` ${tagPart}${n.text}`);
+        });
+      }
+
+      if (state.scratchpad.trim()) {
+        lines.push('', '## Summary / Scratchpad', state.scratchpad.trim());
+      }
+
+      return lines.join('\n');
+    }
+
+    el.btnExportMd.addEventListener('click', () => {
+      const md = buildMarkdownExport();
+      const filename = `${sanitizeFilename(state.title)}-${getDateSlug()}.md`;
+      AppBridge.saveTextFile(md, filename);
+      showToast(`Exported ${filename}`, 'success');
+    });
+
+    el.btnCopyNotes.addEventListener('click', () => {
+      const md = buildMarkdownExport();
+      const ta = document.createElement('textarea');
+      ta.value = md;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Notes copied to clipboard!', 'success');
+      } catch (err) {
+        showToast('Could not copy notes.', 'error');
+      }
+      document.body.removeChild(ta);
+    });
+
+    el.btnDownloadVideo.addEventListener('click', () => {
+      if (!state.recordedBlob) return;
+      const filename = `${sanitizeFilename(state.title)}-${getDateSlug()}.webm`;
+      AppBridge.saveVideoBlob(state.recordedBlob, filename);
+      showToast(`Downloading ${filename}`, 'success');
+    });
+
+    el.btnDownloadAudioWebm.addEventListener('click', () => {
+      if (!state.recordedAudioBlob) return;
+      const filename = `${sanitizeFilename(state.title)}-${getDateSlug()}-audio.webm`;
+      AppBridge.saveVideoBlob(state.recordedAudioBlob, filename);
+      showToast(`Downloading ${filename}`, 'success');
+    });
+
+    el.btnExportWav.addEventListener('click', async () => {
+      if (!state.recordedAudioBlob) return;
+      el.btnExportWav.disabled = true;
+      const baseName = `${sanitizeFilename(state.title)}-${getDateSlug()}`;
+      await exportAudioBlob(state.recordedAudioBlob, 'wav', baseName);
+      el.btnExportWav.disabled = false;
+    });
+
+    el.btnExportMp3.addEventListener('click', async () => {
+      if (!state.recordedAudioBlob) return;
+      el.btnExportMp3.disabled = true;
+      el.labelExportMp3.textContent = 'Encoding...';
+      const baseName = `${sanitizeFilename(state.title)}-${getDateSlug()}`;
+      await exportAudioBlob(state.recordedAudioBlob, 'mp3', baseName);
+      el.labelExportMp3.textContent = 'Export MP3';
+      el.btnExportMp3.disabled = false;
+    });
+
+    el.btnExtractFromFile.addEventListener('click', () => {
+      el.fileExtractInput.value = '';
+      el.fileExtractInput.click();
+    });
+
+    el.fileExtractInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const baseName = sanitizeFilename(file.name.replace(/\.[^/.]+$/, '')) + '-extracted';
+      await exportAudioBlob(file, 'mp3', baseName);
+    });
+
+    el.btnDismissWarning.addEventListener('click', () => {
+      el.envWarningBanner.classList.add('hidden');
+    });
+
+    el.btnDownloadSelf.addEventListener('click', () => {
+      const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      AppBridge.saveTextFile(html, 'aegis-meet.html', 'text/html;charset=utf-8');
+      showToast('Downloaded aegis-meet.html — open it in Chrome or Edge!', 'success');
+    });
+
+    // Custom Modal for Clear Session
+    el.btnClearSession.addEventListener('click', () => {
+      el.confirmModal.classList.remove('hidden');
+    });
+    el.modalCancel.addEventListener('click', () => {
+      el.confirmModal.classList.add('hidden');
+    });
+    el.modalConfirm.addEventListener('click', () => {
+      el.confirmModal.classList.add('hidden');
+      if (state.isRecording) stopRecording();
+
+      state.title = '';
+      state.notes = [];
+      state.scratchpad = '';
+      state.elapsedSeconds = 0;
+      state.hasPlayback = false;
+      state.hasAudioPlayback = false;
+      state.recordedBlob = null;
+      state.recordedAudioBlob = null;
+      if (state.playbackUrl) {
+        URL.revokeObjectURL(state.playbackUrl);
+        state.playbackUrl = null;
+      }
+
+      el.meetingTitle.value = '';
+      el.scratchpadInput.value = '';
+      el.videoViewport.srcObject = null;
+      el.videoViewport.src = '';
+      el.videoViewport.classList.add('hidden');
+      el.videoPlaceholder.classList.remove('hidden');
+      el.liveOverlayBadge.classList.add('hidden');
+      el.fileSizeText.textContent = '0.00 MB';
+
+      updateTimerDisplay();
+      updateRecordingUI();
+      renderNotes();
+      persistSession();
+      showToast('Session cleared.', 'info');
+    });
+
+    /* =======================================================================
+       8. EVENT LISTENERS & INITIALIZATION
+       ======================================================================= */
+    el.btnStart.addEventListener('click', () => startRecording(false));
+    el.btnStartAudioOnly.addEventListener('click', () => startRecording(true));
+    el.btnPause.addEventListener('click', togglePauseRecording);
+    el.btnStop.addEventListener('click', stopRecording);
+
+    el.btnAddNote.addEventListener('click', addNote);
+    el.noteInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addNote();
+      }
+    });
+
+    el.meetingTitle.addEventListener('input', (e) => {
+      state.title = e.target.value;
+      persistSession();
+    });
+
+    el.scratchpadInput.addEventListener('input', (e) => {
+      state.scratchpad = e.target.value;
+      persistSession();
+    });
+
+    // Quick Tag Toggle
+    document.querySelectorAll('.tag-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const tag = chip.dataset.tag;
+        if (state.selectedTag === tag) {
+          state.selectedTag = null;
+          chip.classList.remove('active');
+        } else {
+          state.selectedTag = tag;
+          document.querySelectorAll('.tag-chip').forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+        }
+        el.noteInput.focus();
+      });
+    });
+
+    // Tab Switching
+    el.tabNotes.addEventListener('click', () => {
+      el.tabNotes.classList.add('active');
+      el.tabScratchpad.classList.remove('active');
+      el.panelNotes.classList.remove('hidden');
+      el.panelScratchpad.classList.add('hidden');
+    });
+    el.tabScratchpad.addEventListener('click', () => {
+      el.tabScratchpad.classList.add('active');
+      el.tabNotes.classList.remove('active');
+      el.panelScratchpad.classList.remove('hidden');
+      el.panelNotes.classList.add('hidden');
+    });
+
+    // Keyboard Shortcuts: Alt+N or Ctrl+Shift+M to focus note input
+    window.addEventListener('keydown', (e) => {
+      if ((e.altKey && e.key.toLowerCase() === 'n') || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'm')) {
+        e.preventDefault();
+        el.tabNotes.click();
+        el.noteInput.focus();
+      }
+    });
+
+    // Initialize on Load
+    function init() {
+      // Detect runtime mode (Browser vs Tauri vs Electron)
+      const runtime = AppBridge.getRuntime();
+      el.runtimeModeBadge.textContent = runtime.label;
+
+      // Check for sandboxed iframe / insecure origin
+      checkEnvironmentSupport();
+
+      // Apply saved theme (defaults to Latverian Doom)
+      const savedTheme = localStorage.getItem(AppBridge.THEME_KEY) || 'doom';
+      applyTheme(savedTheme);
+
+      // Restore saved session
+      const saved = AppBridge.loadState();
+      if (saved) {
+        state.title = saved.title || '';
+        state.notes = Array.isArray(saved.notes) ? saved.notes : [];
+        state.scratchpad = saved.scratchpad || '';
+        el.meetingTitle.value = state.title;
+        el.scratchpadInput.value = state.scratchpad;
+      }
+
+      updateTimerDisplay();
+      updateRecordingUI();
+      renderNotes();
+    }
+
+    init();
+  </script>
+</body>
+</html>
