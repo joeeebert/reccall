@@ -320,7 +320,7 @@
             <span id="viewportModeIcon" class="w-2 h-2 rounded-full" style="background: var(--text-muted);"></span>
             <span id="viewportModeText">Standby — No Active Stream</span>
           </div>
-          <span id="mimeBadge" class="font-mono-code text-[11px] px-2 py-0.5 rounded" style="background: var(--bg-input); color: var(--text-secondary);">video/webm</span>
+          <span id="mimeBadge" class="font-mono-code text-[11px] px-2 py-0.5 rounded" style="background: var(--bg-input); color: var(--text-secondary);">video/mp4</span>
         </div>
 
         <!-- Video Stage -->
@@ -763,7 +763,7 @@
       recordedBlob: null,
       recordedAudioBlob: null,
       playbackUrl: null,
-      mimeType: 'video/webm',
+      mimeType: 'video/mp4',
       audioMimeType: 'audio/webm'
     };
 
@@ -1274,210 +1274,6 @@
     document.querySelectorAll('.theme-btn').forEach(btn => {
       btn.addEventListener('click', () => applyTheme(btn.dataset.setTheme));
     });
-
-    /* =======================================================================
-       5. RECORDING & DUAL AUDIO MIXING
-       ======================================================================= */
-    function selectSupportedMimeType() {
-      const candidates = [
-        'video/webm;codecs=vp9,opus',
-        'video/webm;codecs=vp8,opus',
-        'video/webm'
-      ];
-      for (const mime of candidates) {
-        if (window.MediaRecorder && MediaRecorder.isTypeSupported(mime)) {
-          return mime;
-        }
-      }
-      return 'video/webm';
-    }
-
-    async function startRecording() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-        showToast('Screen capture is not supported in this browser.', 'error');
-        return;
-      }
-
-      try {
-        // 1. Capture screen / window / tab video + system/tab audio
-        displayStream = await navigator.mediaDevices.getDisplayMedia({
-          video: { frameRate: { ideal: 30, max: 60 } },
-          audio: true
-        });
-
-        // 2. Optionally capture microphone
-        micStream = null;
-        if (el.toggleMic.checked) {
-          try {
-            micStream = await navigator.mediaDevices.getUserMedia({
-              audio: {
-                echoCancellation: true,
-                noiseSuppression: true,
-                autoGainControl: true
-              }
-            });
-          } catch (micErr) {
-            showToast('Mic denied or unavailable — recording system audio only.', 'error');
-          }
-        }
-
-        // 3. Mix audio tracks via Web Audio API so both system & mic are recorded
-        const hasDisplayAudio = displayStream.getAudioTracks().length > 0;
-        const hasMicAudio = micStream && micStream.getAudioTracks().length > 0;
-        const combinedTracks = [...displayStream.getVideoTracks()];
-
-        if (hasDisplayAudio || hasMicAudio) {
-          audioContext = new (window.AudioContext || window.webkitAudioContext)();
-          const destination = audioContext.createMediaStreamDestination();
-
-          if (hasDisplayAudio) {
-            const sysSource = audioContext.createMediaStreamSource(displayStream);
-            sysSource.connect(destination);
-          }
-          if (hasMicAudio) {
-            const micSource = audioContext.createMediaStreamSource(micStream);
-            micSource.connect(destination);
-          }
-
-          destination.stream.getAudioTracks().forEach(track => combinedTracks.push(track));
-          el.audioStatusText.textContent =
-            hasDisplayAudio && hasMicAudio
-              ? 'System + Mic (Mixed)'
-              : hasDisplayAudio
-              ? 'System Audio Only'
-              : 'Microphone Only';
-        } else {
-          el.audioStatusText.textContent = 'Video Only (No Audio)';
-          showToast('No audio tracks detected. Remember to check "Share system audio".', 'info');
-        }
-
-        mixedStream = new MediaStream(combinedTracks);
-
-        // 4. Clean up previous playback URL if any
-        if (state.playbackUrl) {
-          URL.revokeObjectURL(state.playbackUrl);
-          state.playbackUrl = null;
-        }
-        state.recordedBlob = null;
-        state.hasPlayback = false;
-        recordedChunks = [];
-        el.fileSizeText.textContent = '0.00 MB';
-
-        // 5. Initialize MediaRecorder
-        state.mimeType = selectSupportedMimeType();
-        el.mimeBadge.textContent = state.mimeType.split(';')[0];
-
-        mediaRecorder = new MediaRecorder(mixedStream, { mimeType: state.mimeType });
-        mediaRecorder.ondataavailable = (event) => {
-          if (event.data && event.data.size > 0) {
-            recordedChunks.push(event.data);
-            const totalSize = recordedChunks.reduce((acc, c) => acc + c.size, 0);
-            el.fileSizeText.textContent = formatBytes(totalSize);
-          }
-        };
-        mediaRecorder.onstop = handleRecordingStopped;
-
-        // If user clicks browser's native "Stop sharing" button
-        displayStream.getVideoTracks()[0].addEventListener('ended', () => {
-          if (state.isRecording) stopRecording();
-        });
-
-        // 6. Start live preview (muted locally to prevent echo)
-        el.videoViewport.srcObject = displayStream;
-        el.videoViewport.src = '';
-        el.videoViewport.muted = true;
-        el.videoViewport.controls = false;
-        el.videoViewport.classList.remove('hidden');
-        el.videoPlaceholder.classList.add('hidden');
-        el.liveOverlayBadge.classList.remove('hidden');
-        await el.videoViewport.play().catch(() => {});
-
-        // 7. Start recording & timer
-        mediaRecorder.start(1000); // Emit chunk every 1s for live size updates
-        state.isRecording = true;
-        state.isPaused = false;
-        state.elapsedSeconds = 0;
-        startTimer();
-        updateRecordingUI();
-        showToast('Recording started!', 'success');
-      } catch (err) {
-        cleanupStreams();
-        if (err && err.name === 'NotAllowedError') {
-          showToast('Screen sharing was cancelled.', 'info');
-        } else {
-          console.error('Recording error:', err);
-          showToast('Unable to start recording. Check permissions.', 'error');
-        }
-      }
-    }
-
-    function togglePauseRecording() {
-      if (!mediaRecorder || !state.isRecording) return;
-      if (state.isPaused) {
-        mediaRecorder.resume();
-        state.isPaused = false;
-        showToast('Recording resumed.', 'info');
-      } else {
-        mediaRecorder.pause();
-        state.isPaused = true;
-        showToast('Recording paused.', 'info');
-      }
-      updateRecordingUI();
-    }
-
-    function stopRecording() {
-      if (!mediaRecorder || !state.isRecording) return;
-      state.isRecording = false;
-      state.isPaused = false;
-      stopTimer();
-      try {
-        if (mediaRecorder.state !== 'inactive') {
-          mediaRecorder.stop();
-        }
-      } catch (err) {
-        console.error('Error stopping MediaRecorder:', err);
-      }
-      cleanupStreams();
-    }
-
-    function handleRecordingStopped() {
-      if (recordedChunks.length === 0) {
-        updateRecordingUI();
-        return;
-      }
-      state.recordedBlob = new Blob(recordedChunks, { type: state.mimeType || 'video/webm' });
-      state.playbackUrl = URL.createObjectURL(state.recordedBlob);
-      state.hasPlayback = true;
-
-      // Switch video viewport to playback mode with native controls
-      el.videoViewport.srcObject = null;
-      el.videoViewport.src = state.playbackUrl;
-      el.videoViewport.muted = false;
-      el.videoViewport.controls = true;
-      el.videoViewport.classList.remove('hidden');
-      el.videoPlaceholder.classList.add('hidden');
-      el.liveOverlayBadge.classList.add('hidden');
-
-      el.fileSizeText.textContent = formatBytes(state.recordedBlob.size);
-      updateRecordingUI();
-      showToast('Recording saved in memory. Ready for playback & download!', 'success');
-    }
-
-    function cleanupStreams() {
-      if (displayStream) {
-        displayStream.getTracks().forEach(t => t.stop());
-        displayStream = null;
-      }
-      if (micStream) {
-        micStream.getTracks().forEach(t => t.stop());
-        micStream = null;
-      }
-      if (audioContext && audioContext.state !== 'closed') {
-        audioContext.close().catch(() => {});
-        audioContext = null;
-      }
-      mixedStream = null;
-    }
 
     function startTimer() {
       stopTimer();
