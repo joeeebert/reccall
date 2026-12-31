@@ -428,7 +428,7 @@
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"></path>
               </svg>
-              <span>Download Video (.webm)</span>
+              <span id="labelDownloadVideo">Download Video (.mp4)</span>
             </button>
 
             <button id="btnDownloadAudioWebm" disabled class="btn-secondary px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer">
@@ -451,7 +451,7 @@
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"></path>
               </svg>
-              <span id="labelExportMp3">Export MP3</span>
+              <span id="labelExportMp3">Extract MP3</span>
             </button>
           </div>
 
@@ -807,6 +807,7 @@
       audioStatusText: document.getElementById('audioStatusText'),
       fileSizeText: document.getElementById('fileSizeText'),
       btnDownloadVideo: document.getElementById('btnDownloadVideo'),
+      labelDownloadVideo: document.getElementById('labelDownloadVideo'),
       btnDownloadAudioWebm: document.getElementById('btnDownloadAudioWebm'),
       btnExportWav: document.getElementById('btnExportWav'),
       btnExportMp3: document.getElementById('btnExportMp3'),
@@ -855,6 +856,9 @@
 
     function selectSupportedMimeType() {
       const candidates = [
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4;codecs=h264,aac',
+        'video/mp4',
         'video/webm;codecs=vp9,opus',
         'video/webm;codecs=vp8,opus',
         'video/webm'
@@ -865,6 +869,10 @@
         }
       }
       return 'video/webm';
+    }
+
+    function getVideoExtension() {
+      return (state.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
     }
 
     function selectSupportedAudioMimeType() {
@@ -1535,20 +1543,12 @@
         if (el.statusDot) el.statusDot.classList.remove('recording-dot');
 
         el.btnDownloadVideo.disabled = !state.recordedBlob;
-        el.btnDownloadAudioWebm.disabled = !state.recordedAudioBlob;
-        el.btnExportWav.disabled = !state.recordedAudioBlob;
-        el.btnExportMp3.disabled = !state.recordedAudioBlob;
+        el.btnDownloadAudioWebm.disabled = !state.recordedAudioBlob && !state.recordedBlob;
+        el.btnExportWav.disabled = !state.recordedAudioBlob && !state.recordedBlob;
+        el.btnExportMp3.disabled = !state.recordedAudioBlob && !state.recordedBlob;
 
-        if (state.hasPlayback || state.hasAudioPlayback) {
-          if (el.statusDot) el.statusDot.style.backgroundColor = 'var(--accent)';
-          if (el.statusLabel) el.statusLabel.textContent = 'Playback';
-          el.viewportModeIcon.style.backgroundColor = 'var(--accent)';
-          el.viewportModeText.textContent = state.isAudioOnly ? 'Audio Playback Mode' : 'Post-Call Playback Mode';
-        } else {
-          if (el.statusDot) el.statusDot.style.backgroundColor = 'var(--text-muted)';
-          if (el.statusLabel) el.statusLabel.textContent = 'Ready';
-          el.viewportModeIcon.style.backgroundColor = 'var(--text-muted)';
-          el.viewportModeText.textContent = 'Standby — No Active Stream';
+        if (el.labelDownloadVideo) {
+          el.labelDownloadVideo.textContent = `Download Video (.${getVideoExtension()})`;
         }
       }
     }
@@ -1893,7 +1893,8 @@
 
     el.btnDownloadVideo.addEventListener('click', () => {
       if (!state.recordedBlob) return;
-      const filename = `${sanitizeFilename(state.title)}-${getDateSlug()}.webm`;
+      const ext = getVideoExtension();
+      const filename = `${sanitizeFilename(state.title)}-${getDateSlug()}.${ext}`;
       AppBridge.saveVideoBlob(state.recordedBlob, filename);
       showToast(`Downloading ${filename}`, 'success');
     });
@@ -1906,20 +1907,22 @@
     });
 
     el.btnExportWav.addEventListener('click', async () => {
-      if (!state.recordedAudioBlob) return;
+      const sourceBlob = state.recordedAudioBlob || state.recordedBlob;
+      if (!sourceBlob) return;
       el.btnExportWav.disabled = true;
       const baseName = `${sanitizeFilename(state.title)}-${getDateSlug()}`;
-      await exportAudioBlob(state.recordedAudioBlob, 'wav', baseName);
+      await exportAudioBlob(sourceBlob, 'wav', baseName);
       el.btnExportWav.disabled = false;
     });
 
     el.btnExportMp3.addEventListener('click', async () => {
-      if (!state.recordedAudioBlob) return;
+      const sourceBlob = state.recordedAudioBlob || state.recordedBlob;
+      if (!sourceBlob) return;
       el.btnExportMp3.disabled = true;
-      el.labelExportMp3.textContent = 'Encoding...';
+      el.labelExportMp3.textContent = 'Extracting...';
       const baseName = `${sanitizeFilename(state.title)}-${getDateSlug()}`;
-      await exportAudioBlob(state.recordedAudioBlob, 'mp3', baseName);
-      el.labelExportMp3.textContent = 'Export MP3';
+      await exportAudioBlob(sourceBlob, 'mp3', baseName);
+      el.labelExportMp3.textContent = 'Extract MP3';
       el.btnExportMp3.disabled = false;
     });
 
