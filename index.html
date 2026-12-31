@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aegis Meet — Meeting Recorder & Timestamped Notes</title>
+  <title>Reccall — Meeting Recorder & Timestamped Notes</title>
   <!-- Tailwind CSS for responsive utility layout -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Inter font for crisp UI legibility -->
@@ -107,6 +107,116 @@
       --scrollbar-thumb: #472830;
     }
 
+    [data-theme="white-gold-neon"] {
+      --bg-primary: #fcfbf7;
+      --bg-surface: #ffffff;
+      --bg-elevated: #f5f0df;
+      --bg-input: #faf8f0;
+      --border-subtle: #e5d8a8;
+      --border-accent: #d4af37;
+      --text-primary: #1a1812;
+      --text-secondary: #5c5130;
+      --text-muted: #8c7d4d;
+      --accent: #d4af37;
+      --accent-hover: #b8941f;
+      --accent-glow: rgba(245, 255, 0, 0.45);
+      --accent-secondary: #c9d900;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --warning: #d97706;
+      --badge-bg: rgba(235, 255, 0, 0.22);
+      --badge-text: #7a6800;
+      --scrollbar-thumb: #dfd095;
+    }
+
+    [data-theme="black-white-yellow"] {
+      --bg-primary: #09090b;
+      --bg-surface: #121215;
+      --bg-elevated: #1c1c21;
+      --bg-input: #0e0e11;
+      --border-subtle: #2e2e36;
+      --border-accent: #facc15;
+      --text-primary: #ffffff;
+      --text-secondary: #d4d4d8;
+      --text-muted: #a1a1aa;
+      --accent: #facc15;
+      --accent-hover: #eab308;
+      --accent-glow: rgba(250, 204, 21, 0.28);
+      --accent-secondary: #fef08a;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --warning: #f59e0b;
+      --badge-bg: rgba(250, 204, 21, 0.16);
+      --badge-text: #fde047;
+      --scrollbar-thumb: #3f3f46;
+    }
+
+    [data-theme="blue-white-yellow"] {
+      --bg-primary: #071936;
+      --bg-surface: #0b254d;
+      --bg-elevated: #123366;
+      --bg-input: #06152d;
+      --border-subtle: #1e4682;
+      --border-accent: #facc15;
+      --text-primary: #ffffff;
+      --text-secondary: #dbeafe;
+      --text-muted: #93c5fd;
+      --accent: #facc15;
+      --accent-hover: #eab308;
+      --accent-glow: rgba(250, 204, 21, 0.3);
+      --accent-secondary: #ffffff;
+      --danger: #f43f5e;
+      --danger-hover: #e11d48;
+      --warning: #fbbf24;
+      --badge-bg: rgba(250, 204, 21, 0.18);
+      --badge-text: #fde047;
+      --scrollbar-thumb: #2563eb;
+    }
+
+    [data-theme="neon-red-maroon"] {
+      --bg-primary: #1a0408;
+      --bg-surface: #2d070e;
+      --bg-elevated: #420a15;
+      --bg-input: #21050a;
+      --border-subtle: #5c1020;
+      --border-accent: #ff1744;
+      --text-primary: #fff1f2;
+      --text-secondary: #fda4af;
+      --text-muted: #fb7185;
+      --accent: #ff1744;
+      --accent-hover: #e60032;
+      --accent-glow: rgba(255, 23, 68, 0.35);
+      --accent-secondary: #ff5252;
+      --danger: #ff1744;
+      --danger-hover: #d5002f;
+      --warning: #fbbf24;
+      --badge-bg: rgba(255, 23, 68, 0.2);
+      --badge-text: #ff6b86;
+      --scrollbar-thumb: #7a152a;
+    }
+
+    [data-theme="neon-green-gold"] {
+      --bg-primary: #06170e;
+      --bg-surface: #0b2618;
+      --bg-elevated: #113823;
+      --bg-input: #081e12;
+      --border-subtle: #1c5436;
+      --border-accent: #39ff14;
+      --text-primary: #f0fdf4;
+      --text-secondary: #bbf7d0;
+      --text-muted: #86efac;
+      --accent: #39ff14;
+      --accent-hover: #2de00c;
+      --accent-glow: rgba(57, 255, 20, 0.32);
+      --accent-secondary: #ffd700;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --warning: #facc15;
+      --badge-bg: rgba(57, 255, 20, 0.16);
+      --badge-text: #72ff59;
+      --scrollbar-thumb: #246b45;
+    }
+
     /* =====================================================================
        BASE STYLES & UTILITIES
        ===================================================================== */
@@ -153,12 +263,12 @@
     .btn-accent {
       background-color: var(--accent);
       color: #ffffff;
-      box-shadow: 0 2px 10px var(--accent-glow);
-      transition: background-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
-    }
-
-    [data-theme="thor"] .btn-accent {
-      color: #0b1120;
+    [data-theme="thor"] .btn-accent,
+    [data-theme="black-white-yellow"] .btn-accent,
+    [data-theme="blue-white-yellow"] .btn-accent,
+    [data-theme="neon-green-gold"] .btn-accent,
+    [data-theme="white-gold-neon"] .btn-accent {
+      color: #0b0f0d;
     }
 
     .btn-accent:hover:not(:disabled) {
@@ -262,8 +372,12 @@
       color: #ffffff;
       border-color: var(--accent);
     }
-    [data-theme="thor"] .tag-chip.active {
-      color: #0b1120;
+    [data-theme="thor"] .tag-chip.active,
+    [data-theme="black-white-yellow"] .tag-chip.active,
+    [data-theme="blue-white-yellow"] .tag-chip.active,
+    [data-theme="neon-green-gold"] .tag-chip.active,
+    [data-theme="white-gold-neon"] .tag-chip.active {
+      color: #0b0f0d;
     }
 
     /* Tab indicator */
@@ -279,6 +393,28 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- =====================================================================
+       APP HEADER BAR (Reccall Brand, Live Status & Timer)
+       ===================================================================== -->
+  <header class="w-full px-4 sm:px-6 py-3 border-b" style="background-color: var(--bg-surface); border-color: var(--border-subtle);">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm shrink-0" style="background-color: var(--accent); color: #0b0f0d;">
+          RC
+        </div>
+        <div class="leading-tight">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight" style="color: var(--text-primary);">Reccall</h1>
+          <div class="flex items-center gap-1.5 text-[11px] font-mono-code" style="color: var(--text-muted);">
+            <span id="statusDot" class="w-2 h-2 rounded-full inline-block" style="background-color: var(--text-muted);"></span>
+            <span id="statusLabel">Standby</span>
+            <span>•</span>
+            <span id="timerDisplay">00:00:00</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
 
   <!-- =====================================================================
        SANDBOX / INSECURE ORIGIN WARNING BANNER (Hidden when OK)
@@ -303,6 +439,48 @@
       </div>
     </div>
   </div>
+
+  <!-- =====================================================================
+       TOP HEADER (Branding, Status, Theme Dropdown)
+       ===================================================================== -->
+  <header class="w-full border-b px-4 sm:px-6 py-2.5" style="border-color: var(--border-subtle); background: var(--bg-surface);">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs shadow-sm" style="background: var(--accent); color: #0b0f0d;">
+          AM
+        </div>
+        <div class="leading-tight">
+          <h1 class="text-sm font-bold tracking-tight">Aegis Meet</h1>
+          <div class="flex items-center gap-2 text-[11px]" style="color: var(--text-muted);">
+            <span id="statusDot" class="w-1.5 h-1.5 rounded-full" style="background: var(--text-muted);"></span>
+            <span id="statusLabel">Standby</span>
+            <span>•</span>
+            <span id="timerDisplay" class="font-mono-code">00:00:00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Theme Dropdown Selector -->
+      <div class="flex items-center gap-2">
+        <label for="themeSelect" class="text-[11px] font-medium hidden sm:inline" style="color: var(--text-muted);">Theme:</label>
+        <select id="themeSelect" class="input-field px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer">
+          <optgroup label="Custom Themes">
+            <option value="white-gold-neon">White / Gold / Neon Yellow</option>
+            <option value="black-white-yellow">Black / White / Yellow</option>
+            <option value="blue-white-yellow">Blue / White / Yellow</option>
+            <option value="neon-red-maroon">Neon Red / Maroon / Dark Red</option>
+            <option value="neon-green-gold">Neon Green / Gold / Dark Green</option>
+          </optgroup>
+          <optgroup label="Classic Themes">
+            <option value="doom">Latverian Doom</option>
+            <option value="emperor">God Emperor</option>
+            <option value="thor">Stormbreaker</option>
+            <option value="scarlet">Scarlet Hex</option>
+          </optgroup>
+        </select>
+      </div>
+    </div>
+  </header>
 
   <!-- =====================================================================
        MAIN WORKSPACE (Responsive Split Layout)
@@ -667,8 +845,8 @@
        Swap methods inside this object when wrapping as a Windows .exe later.
        ======================================================================= */
     const AppBridge = {
-      STORAGE_KEY: 'aegis_meet_session_v1',
-      THEME_KEY: 'aegis_meet_theme_v1',
+      STORAGE_KEY: 'reccall_session_v1',
+      THEME_KEY: 'reccall_theme_v1',
 
       /**
        * Detects whether running inside Tauri, Electron, or a standard browser.
@@ -787,6 +965,7 @@
       envWarningText: document.getElementById('envWarningText'),
       btnDownloadSelf: document.getElementById('btnDownloadSelf'),
       btnDismissWarning: document.getElementById('btnDismissWarning'),
+      themeSelect: document.getElementById('themeSelect'),
       runtimeModeBadge: document.getElementById('runtimeModeBadge'),
       statusDot: document.getElementById('statusDot'),
       statusLabel: document.getElementById('statusLabel'),
@@ -1266,9 +1445,16 @@
     function applyTheme(themeName) {
       document.documentElement.setAttribute('data-theme', themeName);
       localStorage.setItem(AppBridge.THEME_KEY, themeName);
+      if (el.themeSelect && el.themeSelect.value !== themeName) {
+        el.themeSelect.value = themeName;
+      }
       document.querySelectorAll('.theme-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.setTheme === themeName);
       });
+    }
+
+    if (el.themeSelect) {
+      el.themeSelect.addEventListener('change', (e) => applyTheme(e.target.value));
     }
 
     document.querySelectorAll('.theme-btn').forEach(btn => {
@@ -1740,8 +1926,8 @@
 
     el.btnDownloadSelf.addEventListener('click', () => {
       const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-      AppBridge.saveTextFile(html, 'aegis-meet.html', 'text/html;charset=utf-8');
-      showToast('Downloaded aegis-meet.html — open it in Chrome or Edge!', 'success');
+      AppBridge.saveTextFile(html, 'reccall.html', 'text/html;charset=utf-8');
+      showToast('Downloaded reccall.html — open it in Chrome or Edge!', 'success');
     });
 
     // Custom Modal for Clear Session
